@@ -9,8 +9,8 @@ primary_region = 'ams'
 [build]
   dockerfile = 'Dockerfile'
 
-  [build.args]
-    RUSTFLAGS = '-C target-cpu=generic'
+[build.args]
+  CARGO_NET_GIT_FETCH_WITH_CLI = "true"
 
 [env]
   PQC_DASHBOARD_PORT = '8080'
@@ -27,6 +27,6 @@ primary_region = 'ams'
   min_machines_running = 0
 
 [[vm]]
-  memory = '1gb'
+  memory = '2gb'
   cpu_kind = 'shared'
-  cpus = 1
+  cpus = 2
