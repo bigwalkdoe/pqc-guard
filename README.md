@@ -203,6 +203,7 @@ Reports and recipes are migration guidance, not a certification of FIPS complian
 - `CONTRIBUTING.md` — build, test, and contribution conventions.
 - `examples/` — scan, baseline, MCP, and action walkthroughs.
 - `docs/superpowers/specs/` and `docs/superpowers/plans/` — design specs and implementation plans.
+- `docs/branch-protection.md` — manual branch protection settings (requires GitHub Pro on private repos).
 
 ## Development
 
