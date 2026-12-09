@@ -13,6 +13,7 @@ pub mod binary;
 pub mod deps;
 pub mod engine;
 pub mod rules;
+pub mod tls_endpoint;
 
 use engine::{Language, scan_with_parser};
 use rules::{Counts, CryptoFinding, QuantumRisk};

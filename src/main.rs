@@ -34,6 +34,8 @@ enum Commands {
     Mcp,
     /// Interact with a pqc-guard dashboard instance.
     Dashboard(DashboardArgs),
+    /// Scan a TLS endpoint's certificate for classical crypto.
+    ScanTls(ScanTlsArgs),
 }
 
 #[derive(Debug, Args)]
@@ -117,6 +119,12 @@ struct IngestArgs {
     token: Option<String>,
 }
 
+#[derive(Debug, Args)]
+struct ScanTlsArgs {
+    /// host:port endpoint.
+    endpoint: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum Format {
     Table,
@@ -158,6 +166,7 @@ fn run() -> Result<ExitCode> {
             tokio::runtime::Runtime::new()?.block_on(pqc_guard::mcp::run_mcp())?;
             Ok(ExitCode::SUCCESS)
         }
+        Commands::ScanTls(args) => run_scan_tls(args),
         Commands::Dashboard(args) => match args.command {
             DashboardCommands::Ingest(a) => run_ingest(a),
         },
@@ -319,4 +328,23 @@ fn run_ingest(args: IngestArgs) -> Result<ExitCode> {
     }
     println!("ingested: {}", resp.status());
     Ok(ExitCode::SUCCESS)
+}
+
+fn run_scan_tls(args: ScanTlsArgs) -> Result<ExitCode> {
+    match pqc_guard::scanner::tls_endpoint::scan_endpoint(&args.endpoint) {
+        Ok(findings) => {
+            if findings.is_empty() {
+                println!("No classical crypto detected on {}", args.endpoint);
+            } else {
+                for f in &findings {
+                    println!("{} {} {}", f.file_path, f.risk.as_str(), f.primitive);
+                }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            Ok(ExitCode::from(2))
+        }
+    }
 }
