@@ -130,3 +130,79 @@ fn verify_passes_when_baseline_is_gone_and_ignores_new_findings() {
     assert!(stdout.contains("New:"), "{stdout}");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn ci_passes_for_known_findings_and_fails_on_new_ones() {
+    let dir = temp_dir("ci");
+    let baseline = dir.join("baseline.json");
+    let scan = bin()
+        .args(["scan", "tests/fixtures/go", "--format", "json", "--output"])
+        .arg(&baseline)
+        .output()
+        .unwrap();
+    assert!(scan.status.success());
+
+    let known = bin()
+        .args(["ci", "tests/fixtures/go", "--baseline"])
+        .arg(&baseline)
+        .output()
+        .unwrap();
+    assert_eq!(known.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&known.stdout).contains("New: 0"));
+
+    let extra = dir.join("extra.go");
+    std::fs::write(
+        &extra,
+        r#"package extra
+
+import (
+    "crypto/rand"
+    "crypto/rsa"
+)
+
+func generate() {
+    rsa.GenerateKey(rand.Reader, 2048)
+}
+"#,
+    )
+    .unwrap();
+    let new = bin()
+        .args(["ci"])
+        .arg(&dir)
+        .args(["--baseline"])
+        .arg(&baseline)
+        .output()
+        .unwrap();
+    assert_eq!(new.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&new.stdout);
+    assert!(stdout.contains("NEW"), "{stdout}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn compare_commands_reject_missing_or_invalid_baseline() {
+    let missing = bin()
+        .args([
+            "verify",
+            "tests/fixtures/go",
+            "--baseline",
+            "/definitely/not/here.json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(missing.stdout.is_empty());
+    assert!(!missing.stderr.is_empty());
+
+    let dir = temp_dir("bad-baseline");
+    let bad = dir.join("bad.json");
+    std::fs::write(&bad, "{not json").unwrap();
+    let invalid = bin()
+        .args(["ci", "tests/fixtures/go", "--baseline"])
+        .arg(&bad)
+        .output()
+        .unwrap();
+    assert_eq!(invalid.status.code(), Some(2));
+    assert!(!invalid.stderr.is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -28,6 +28,8 @@ enum Commands {
     Scan(ScanArgs),
     /// Prove that findings in a saved baseline are gone.
     Verify(CompareArgs),
+    /// Fail only when the scan finds something outside the baseline.
+    Ci(CompareArgs),
     /// Run the MCP remediation server over stdio.
     Mcp,
 }
@@ -102,6 +104,7 @@ fn run() -> Result<ExitCode> {
     match cli.command {
         Commands::Scan(args) => run_scan(args),
         Commands::Verify(args) => run_verify(args),
+        Commands::Ci(args) => run_ci(args),
         Commands::Mcp => {
             tokio::runtime::Runtime::new()?.block_on(pqc_guard::mcp::run_mcp())?;
             Ok(ExitCode::SUCCESS)
@@ -156,6 +159,23 @@ fn run_verify(args: CompareArgs) -> Result<ExitCode> {
     }
 
     Ok(if comparison.remaining.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
+}
+
+fn run_ci(args: CompareArgs) -> Result<ExitCode> {
+    let baseline = load_baseline(&args.baseline)?;
+    let report = scan_directory(&args.path)?;
+    let comparison = compare(&report, &baseline);
+
+    print_counts(&baseline, &comparison);
+    for finding in &comparison.new {
+        print_finding("NEW", finding);
+    }
+
+    Ok(if comparison.new.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)
