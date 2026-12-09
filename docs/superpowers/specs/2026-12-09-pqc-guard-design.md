@@ -32,7 +32,7 @@ The commercial wedge is CBOM compliance output today, and agent-assisted migrati
 - Java, JavaScript/TypeScript, C#, C/C++, PHP rules.
 - X.509 certificate parsing, TLS endpoint scanning, secret detection, SBOM ingestion.
 - Automatic code modification by the scanner or server.
-- Symmetric crypto beyond a small Moderate demonstration set (AES-128, SHA-256/SHA-1).
+- Symmetric/hash coverage beyond SHA-1 and TLS config gaps; AES-128 key-size inference and SHA-256 flagging are deferred to avoid noise.
 - Network access at runtime or build time beyond crates.io.
 
 ## 4. Anti-goals
@@ -99,7 +99,7 @@ Walker defaults (builder call): standard `ignore` filters (`.gitignore`, `.ignor
 pub struct CryptoFinding {
     pub id: String,                 // UUIDv5, stable per (file, capture, snippet, line)
     pub fingerprint: String,        // UUIDv5, line-insensitive; future verify key
-    pub rule_id: String,            // e.g. "pqc-go-rsa-keygen"
+    pub rule_id: String,            // language-neutral, e.g. "pqc-rsa-keygen"
     pub file_path: String,          // relative to scan root, forward slashes
     pub line_start: usize,          // 1-based
     pub line_end: usize,
@@ -127,24 +127,24 @@ Primitive string is display/filter data, not an enum: key size and curve are inf
 
 Parameter capture contract (builder call): a rule may add `@pqc_bits` on an integer literal or `@pqc_curve` on an identifier/selector. The engine reads the capture text, parses a decimal `u32` or normalizes the curve name (`P-256`, `P256`, `secp256r1` → `P-256`), and appends `-<bits>` / `-<curve>` to the primitive. If the capture is absent or unparseable, the family name stands; the finding is never dropped because of a parameter it could not read.
 
-Risk: `Critical` = Shor-vulnerable asymmetric (RSA, ECDSA/EdDSA, ECDH, DSA, DH). `Moderate` = Grover-weakened symmetric/hash below target (AES-128, SHA-256, SHA-1). SARIF maps Critical→`error`, Moderate→`warning`.
+Risk: `Critical` = Shor-vulnerable asymmetric (RSA, ECDSA/EdDSA, ECDH, DSA, DH). `Moderate` = SHA-1 and config-level protocol gaps; Grover-weakened symmetric below target joins the same category when added later. SARIF maps Critical→`error`, Moderate→`warning`.
 
 ## 9. Detection rules (v1)
 
 Every rule is a call/type/import node, never a bare identifier, so comments and strings cannot match.
 
 **Go** (`crypto/rsa`, `crypto/ecdsa`, `crypto/ecdh`, `crypto/dsa`, `crypto/tls`, `crypto/aes`):
-`rsa.GenerateKey`, `rsa.EncryptOAEP`, `rsa.EncryptPKCS1v15`, `rsa.SignPKCS1v15`, `ecdsa.GenerateKey`, `ecdsa.SignASN1`, `ecdh.*.GenerateKey`, `dsa.GenerateKey`, `tls.Config` whose `CurvePreferences` names classical curves only, with no `tls.X25519MLKEM768` (primitive `TLS`, Moderate — Go 1.24+ selects hybrid key exchange by default, so a bare config is not flagged; explicit classical preferences override that default), `aes.NewCipher` with a 16-byte literal (Moderate).
+`rsa.GenerateKey`, `rsa.EncryptOAEP`, `rsa.EncryptPKCS1v15`, `rsa.SignPKCS1v15`, `ecdsa.GenerateKey`, `ecdsa.SignASN1`, `ecdh.*.GenerateKey`, `dsa.GenerateKey`, `tls.Config` whose `CurvePreferences` names classical curves only, with no `tls.X25519MLKEM768` (primitive `TLS`, Moderate — Go 1.24+ selects hybrid key exchange by default, so a bare config is not flagged; explicit classical preferences override that default), `sha1.New` / `sha1.Sum` (Moderate).
 
 **Python** (`cryptography`, `ssl`):
-`rsa.generate_private_key`, `ec.generate_private_key`, `dsa.generate_private_key`, `dh.generate_parameters`, `padding.OAEP` / `PKCS1v15` usage, `.sign(` on private keys, an explicitly constructed `ssl.SSLContext` / `ssl.wrap_socket` call without a hybrid group (primitive `TLS`, Moderate; Python has no portable API to select hybrid groups yet, so this is a config-level gap, not a claim that the code chose classical groups), `Cipher(algorithms.AES(<16-byte literal>))`. Handles both `from ... import rsa; rsa.generate_private_key(...)` and full dotted imports.
+`rsa.generate_private_key`, `ec.generate_private_key`, `dsa.generate_private_key`, `dh.generate_parameters`, an explicitly constructed `ssl.SSLContext` / `ssl.create_default_context` / `ssl.wrap_socket` call without a hybrid group (primitive `TLS`, Moderate; Python has no portable API to select hybrid groups yet, so this is a config-level gap, not a claim that the code chose classical groups), `hashlib.sha1`. Handles both `from ... import rsa; rsa.generate_private_key(...)` and full dotted imports. `.sign(` on arbitrary receivers is deliberately not flagged: without type information it would match unrelated objects.
 
 **Rust** (`rsa`, `ring`, `openssl`, `p256`/`p384`, `ed25519-dalek`):
 `RsaPrivateKey::new`, `RsaPublicKey::encrypt`, `ring::signature::RsaKeyPair::from_pkcs8`, `ring::agreement::EphemeralPrivateKey::generate`, `openssl::rsa::Rsa::generate`, `p256::SecretKey::random` / `p384`, `SigningKey::generate` (Ed25519).
 
 **Additions beyond the blueprint:** Ed25519 (Shor-vulnerable signature) and SHA-1 are included because a PQC inventory that misses them is misleading; both are cheap given the same engine.
 
-Capture naming: `pqc.<family>.<action>` (e.g. `pqc.rsa.keygen`, `pqc.ecdsa.sign`, `pqc.tls.classical`, `pqc.aes.weak`). A startup unit test compiles all three queries and asserts every `pqc.*` capture name exists in the Rust rule table, and every table entry is used by at least one query.
+Capture naming: `pqc.<family>.<action>` (e.g. `pqc.rsa.keygen`, `pqc.ecdsa.sign`, `pqc.tls.classical`, `pqc.sha1`). A startup unit test compiles all three queries and asserts every `pqc.*` capture name exists in the Rust rule table, and every table entry is used by at least one query.
 
 ### Replacement mapping (v1)
 
@@ -152,8 +152,8 @@ Capture naming: `pqc.<family>.<action>` (e.g. `pqc.rsa.keygen`, `pqc.ecdsa.sign`
 | --- | --- | --- |
 | RSA / ECDH / DH key establishment | ML-KEM-768 (FIPS 203) | Hybrid `X25519MLKEM768` for TLS/interop; pure ML-KEM for internal services |
 | RSA / ECDSA / DSA / Ed25519 signatures | ML-DSA-65 (FIPS 204) | SLH-DSA (FIPS 205) when hash-based signatures are required |
-| AES-128 | AES-256 | Grover margin |
-| SHA-256 / SHA-1 | SHA-384 / SHA-512 | Collision margin; SHA-1 already broken classically |
+| RSA key generation (use unknown) | ML-KEM-768 or ML-DSA-65 by use | The scan cannot see how the key is used; the recipe tool returns both |
+| SHA-1 | SHA-384 / SHA-512 | SHA-1 is already broken classically; SHA-256 stays adequate for most uses |
 
 Package recommendations live in the Rust table, one per language, and are verified against current docs during implementation: Go `crypto/mlkem` / CIRCL, Python `cryptography`, Rust `ml-kem` / `ml-dsa` / `rustls` with `aws-lc-rs`. Playbooks list alternatives and the trade-offs; they do not invent APIs.
 
@@ -204,9 +204,9 @@ pqc-guard mcp
 
 **JSON**: `ScanReport` as above.
 
-**CycloneDX 1.6 CBOM**: `bomFormat`, `specVersion: "1.6"`, `version: 1`, `metadata.timestamp` (respects `SOURCE_DATE_EPOCH`, else now), `metadata.tools.components[]` for pqc-guard, `metadata.component` for the scanned root, `components[]` with `type: "cryptographic-asset"`, `bom-ref: crypto/algorithm/<slug>`, `name`, `cryptoProperties.assetType: "algorithm"`, `algorithmProperties.{primitive, parameterSetIdentifier, curve, cryptoFunctions, nistQuantumSecurityLevel}` (Critical→0, Moderate→1), and `evidence.occurrences[]` per file/line (`location` required, `line` and `additionalContext` optional, per the 1.6 schema). `serialNumber` is UUIDv5 over the sorted bom-refs so identical scans produce identical BOMs modulo timestamp.
+**CycloneDX 1.6 CBOM**: `bomFormat`, `specVersion: "1.6"`, `version: 1`, `metadata.timestamp` (respects `SOURCE_DATE_EPOCH`, else now), `metadata.tools.components[]` for pqc-guard, `metadata.component` for the scanned root, `components[]` with `type: "cryptographic-asset"`, `bom-ref: crypto/<algorithm|protocol>/<slug>`, `name`, `cryptoProperties`, and `evidence.occurrences[]` per file/line (`location` required, `line` and `additionalContext` optional, per the 1.6 schema). Algorithm findings use `assetType: "algorithm"` with `algorithmProperties.{primitive, parameterSetIdentifier, curve, cryptoFunctions, nistQuantumSecurityLevel}` (Critical→0, Moderate→1); TLS config findings use `assetType: "protocol"` with `protocolProperties.type: "tls"`. `serialNumber` is UUIDv5 over the sorted bom-refs so identical scans produce identical BOMs modulo timestamp.
 
-CycloneDX primitive mapping: RSA→`pke`/`signature`, ECDH/DH→`key-agree`, ML-KEM→`kem`, ECDSA/EdDSA→`signature`, AES→`block-cipher`, SHA→`hash`. Functions come from the captures (keygen, encrypt, sign, verify, keyderive, …).
+CycloneDX primitive mapping: RSA→`pke`/`signature`, ECDH/DH→`key-agree`, ML-KEM→`kem`, ECDSA/EdDSA→`signature`, SHA→`hash`. Functions come from the captures (keygen, encrypt, sign, verify, keyderive, …). TLS findings do not get `algorithmProperties`; their `protocolProperties` has `type: "tls"` only, because v1 does not parse a protocol version.
 
 **SARIF 2.1.0**: one run; `tool.driver` name/version/informationUri; `rules[]` for every rule in the taxonomy with `shortDescription`, `fullDescription`, `helpUri` (NIST FIPS page), tags, and `defaultConfiguration.level`; `results[]` with `ruleId`, `level`, message naming the primitive and replacement, `locations[].physicalLocation` (artifact URI relative to the root, region from line/column), and `partialFingerprints["pqcGuard/v1"] = fingerprint`.
 
