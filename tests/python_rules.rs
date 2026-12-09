@@ -1,4 +1,4 @@
-use pqc_guard::scanner::engine::{scan_source, Language};
+use pqc_guard::scanner::engine::{Language, scan_source};
 use std::fs;
 
 #[test]
@@ -25,7 +25,9 @@ fn python_decoys_and_clean_files_produce_nothing() {
     for name in ["decoys.py", "clean.py"] {
         let src = fs::read_to_string(format!("tests/fixtures/python/{name}")).unwrap();
         assert!(
-            scan_source(Language::Python, name, &src).unwrap().is_empty(),
+            scan_source(Language::Python, name, &src)
+                .unwrap()
+                .is_empty(),
             "{name}"
         );
     }

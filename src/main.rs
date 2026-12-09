@@ -7,7 +7,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use pqc_guard::cbom::cyclonedx::{timestamp_now, to_cbom};
 use pqc_guard::cbom::sarif::to_sarif;
-use pqc_guard::scanner::{filter_critical, scan_directory, ScanReport};
+use pqc_guard::scanner::{ScanReport, filter_critical, scan_directory};
 
 #[derive(Debug, Parser)]
 #[command(

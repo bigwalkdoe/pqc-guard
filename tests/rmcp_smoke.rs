@@ -1,6 +1,6 @@
 use rmcp::{
-    handler::server::wrapper::Parameters, schemars::JsonSchema, tool, tool_handler, tool_router,
-    ServerHandler,
+    ServerHandler, handler::server::wrapper::Parameters, schemars::JsonSchema, tool, tool_handler,
+    tool_router,
 };
 
 #[derive(Debug, serde::Deserialize, JsonSchema)]

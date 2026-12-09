@@ -1,4 +1,4 @@
-use pqc_guard::scanner::rules::{lookup_rule, QuantumRisk, RULES};
+use pqc_guard::scanner::rules::{QuantumRisk, RULES, lookup_rule};
 
 #[test]
 fn every_rule_id_is_unique_and_fields_are_filled() {

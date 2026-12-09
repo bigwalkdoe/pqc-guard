@@ -1,4 +1,4 @@
-use pqc_guard::scanner::engine::{scan_source, Language};
+use pqc_guard::scanner::engine::{Language, scan_source};
 use std::fs;
 
 fn scan(name: &str) -> Vec<pqc_guard::scanner::rules::CryptoFinding> {

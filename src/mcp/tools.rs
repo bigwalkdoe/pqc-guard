@@ -1,9 +1,10 @@
 use std::path::Path;
 
 use rmcp::{
+    ServerHandler, ServiceExt,
     handler::server::wrapper::Parameters,
     model::{CallToolResult, ContentBlock},
-    tool, tool_handler, tool_router, ServerHandler, ServiceExt,
+    tool, tool_handler, tool_router,
 };
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -33,7 +34,11 @@ pub struct GetRemediationRecipeRequest {
 
 /// Scan a directory and return the report as JSON.
 pub fn scan_codebase_impl(req: &ScanRepoRequest) -> Result<String, String> {
-    let severity = req.severity.as_deref().unwrap_or("all").to_ascii_lowercase();
+    let severity = req
+        .severity
+        .as_deref()
+        .unwrap_or("all")
+        .to_ascii_lowercase();
     let report = scan_directory(Path::new(&req.path)).map_err(|error| error.to_string())?;
     let report = match severity.as_str() {
         "all" => report,
@@ -62,6 +67,12 @@ fn tool_result(result: Result<String, String>) -> CallToolResult {
 #[derive(Debug, Clone)]
 pub struct PqcServer;
 
+impl Default for PqcServer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[tool_router]
 impl PqcServer {
     pub fn new() -> Self {
@@ -77,8 +88,7 @@ impl PqcServer {
         &self,
         Parameters(request): Parameters<ScanRepoRequest>,
     ) -> CallToolResult {
-        let outcome =
-            tokio::task::spawn_blocking(move || scan_codebase_impl(&request)).await;
+        let outcome = tokio::task::spawn_blocking(move || scan_codebase_impl(&request)).await;
         match outcome {
             Ok(result) => tool_result(result),
             Err(error) => CallToolResult::error(vec![ContentBlock::text(format!(
@@ -96,8 +106,7 @@ impl PqcServer {
         &self,
         Parameters(request): Parameters<GetRemediationRecipeRequest>,
     ) -> CallToolResult {
-        let outcome =
-            tokio::task::spawn_blocking(move || get_recipe_impl(&request)).await;
+        let outcome = tokio::task::spawn_blocking(move || get_recipe_impl(&request)).await;
         match outcome {
             Ok(result) => tool_result(result),
             Err(error) => CallToolResult::error(vec![ContentBlock::text(format!(

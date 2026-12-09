@@ -1,5 +1,5 @@
 use pqc_guard::mcp::tools::{
-    get_recipe_impl, scan_codebase_impl, GetRemediationRecipeRequest, ScanRepoRequest,
+    GetRemediationRecipeRequest, ScanRepoRequest, get_recipe_impl, scan_codebase_impl,
 };
 
 #[test]

@@ -1,7 +1,7 @@
 use chrono::{TimeZone, Utc};
 use pqc_guard::cbom::cyclonedx::to_cbom;
-use pqc_guard::scanner::rules::{Counts, CryptoFinding, QuantumRisk};
 use pqc_guard::scanner::ScanReport;
+use pqc_guard::scanner::rules::{Counts, CryptoFinding, QuantumRisk};
 
 fn finding(primitive: &str, risk: QuantumRisk, line: usize) -> CryptoFinding {
     CryptoFinding {
@@ -40,10 +40,7 @@ fn dedupes_algorithms_and_lists_occurrences() {
         finding("RSA-2048", QuantumRisk::Critical, 9),
         finding("TLS", QuantumRisk::Moderate, 12),
     ]);
-    let bom = to_cbom(
-        &r,
-        Utc.with_ymd_and_hms(2026, 12, 9, 0, 0, 0).unwrap(),
-    );
+    let bom = to_cbom(&r, Utc.with_ymd_and_hms(2026, 12, 9, 0, 0, 0).unwrap());
     assert_eq!(bom["specVersion"], "1.6");
     let comps = bom["components"].as_array().unwrap();
     assert_eq!(comps.len(), 2);

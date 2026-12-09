@@ -9,7 +9,7 @@ use tree_sitter::Parser;
 pub mod engine;
 pub mod rules;
 
-use engine::{scan_with_parser, Language};
+use engine::{Language, scan_with_parser};
 use rules::{Counts, CryptoFinding, QuantumRisk};
 
 const MAX_FILE_SIZE: u64 = 1024 * 1024;
@@ -60,7 +60,10 @@ pub fn scan_directory(root: &Path) -> Result<ScanReport, ScanError> {
     for entry in walker {
         match entry {
             Ok(entry) => {
-                let is_file = entry.file_type().map(|kind| kind.is_file()).unwrap_or(false);
+                let is_file = entry
+                    .file_type()
+                    .map(|kind| kind.is_file())
+                    .unwrap_or(false);
                 if is_file && Language::from_path(entry.path()).is_some() {
                     files.push(entry.into_path());
                 }
@@ -196,7 +199,10 @@ fn counts_for(findings: &[CryptoFinding]) -> Counts {
             QuantumRisk::Critical => counts.critical += 1,
             QuantumRisk::Moderate => counts.moderate += 1,
         }
-        *counts.by_language.entry(finding.language.clone()).or_insert(0) += 1;
+        *counts
+            .by_language
+            .entry(finding.language.clone())
+            .or_insert(0) += 1;
     }
     counts
 }

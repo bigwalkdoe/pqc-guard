@@ -3,10 +3,7 @@ use pqc_guard::playbook::lookup;
 #[test]
 fn every_language_family_and_mode_resolves_to_code() {
     for lang in ["go", "python", "rust"] {
-        for (primitive, modes) in [
-            ("ECDH", ["hybrid", "pure"]),
-            ("ECDSA", ["hybrid", "pure"]),
-        ] {
+        for (primitive, modes) in [("ECDH", ["hybrid", "pure"]), ("ECDSA", ["hybrid", "pure"])] {
             for mode in modes {
                 let text = lookup(lang, primitive, mode).unwrap();
                 assert!(text.contains("```"), "{lang} {primitive} {mode}");

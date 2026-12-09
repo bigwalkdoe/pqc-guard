@@ -1,12 +1,12 @@
-use std::collections::hash_map::Entry;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::path::Path;
 use std::sync::LazyLock;
 
 use tree_sitter::{Language as TsLanguage, Node, Parser, Query, QueryCursor, StreamingIterator};
 use uuid::Uuid;
 
-use super::rules::{lookup_rule, CryptoFinding};
+use super::rules::{CryptoFinding, lookup_rule};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Language {
@@ -126,9 +126,7 @@ pub fn scan_with_parser(
         let line_end = node.end_position().row + 1;
         let snippet = snippet_for(source, node);
         let normalized_snippet = snippet.split_whitespace().collect::<Vec<_>>().join(" ");
-        let fingerprint = uuid5(&format!(
-            "{rel_path}\x1f{capture}\x1f{normalized_snippet}"
-        ));
+        let fingerprint = uuid5(&format!("{rel_path}\x1f{capture}\x1f{normalized_snippet}"));
         let id = uuid5(&format!("{fingerprint}\x1f{line_start}"));
 
         let mut primitive = rule.primitive.to_string();

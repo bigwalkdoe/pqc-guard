@@ -2,11 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use chrono::{DateTime, SecondsFormat, Utc};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use crate::scanner::rules::{CryptoFinding, QuantumRisk, RULES};
 use crate::scanner::ScanReport;
+use crate::scanner::rules::{CryptoFinding, QuantumRisk, RULES};
 
 /// Current time, honoring `SOURCE_DATE_EPOCH` for reproducible builds.
 pub fn timestamp_now() -> DateTime<Utc> {
@@ -114,10 +114,7 @@ fn component(name: &str, findings: &[&CryptoFinding]) -> Value {
     crypto_properties.insert("assetType".into(), json!(asset_type));
 
     if is_protocol {
-        crypto_properties.insert(
-            "protocolProperties".into(),
-            json!({ "type": "tls" }),
-        );
+        crypto_properties.insert("protocolProperties".into(), json!({ "type": "tls" }));
     } else {
         let mut algorithm = Map::new();
         algorithm.insert(
@@ -132,10 +129,12 @@ fn component(name: &str, findings: &[&CryptoFinding]) -> Value {
         }
         algorithm.insert(
             "cryptoFunctions".into(),
-            json!(functions
-                .iter()
-                .map(|function| cbom_function(function))
-                .collect::<Vec<_>>()),
+            json!(
+                functions
+                    .iter()
+                    .map(|function| cbom_function(function))
+                    .collect::<Vec<_>>()
+            ),
         );
         algorithm.insert("nistQuantumSecurityLevel".into(), json!(nist_level(risk)));
         crypto_properties.insert("algorithmProperties".into(), Value::Object(algorithm));

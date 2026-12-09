@@ -1,6 +1,6 @@
 use pqc_guard::cbom::sarif::to_sarif;
-use pqc_guard::scanner::rules::{Counts, CryptoFinding, QuantumRisk};
 use pqc_guard::scanner::ScanReport;
+use pqc_guard::scanner::rules::{Counts, CryptoFinding, QuantumRisk};
 
 fn report(path: &str, risk: QuantumRisk) -> ScanReport {
     ScanReport {
@@ -56,9 +56,7 @@ fn encodes_spaces_in_artifact_uris() {
 #[test]
 fn declares_every_rule_once() {
     let s = to_sarif(&report("a.go", QuantumRisk::Critical), "0.1.0");
-    let rules = s["runs"][0]["tool"]["driver"]["rules"]
-        .as_array()
-        .unwrap();
+    let rules = s["runs"][0]["tool"]["driver"]["rules"].as_array().unwrap();
     assert_eq!(rules.len(), 12);
     let mut ids: Vec<_> = rules.iter().map(|r| r["id"].as_str().unwrap()).collect();
     ids.sort();

@@ -1,7 +1,7 @@
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::scanner::rules::{QuantumRisk, RULES};
 use crate::scanner::ScanReport;
+use crate::scanner::rules::{QuantumRisk, RULES};
 
 /// Serialize a scan report as SARIF 2.1.0.
 pub fn to_sarif(report: &ScanReport, version: &str) -> Value {

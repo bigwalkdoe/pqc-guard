@@ -1,4 +1,4 @@
-use pqc_guard::scanner::engine::{scan_source, Language};
+use pqc_guard::scanner::engine::{Language, scan_source};
 
 const GO_RSA: &str = "package main\nfunc f() { rsa.GenerateKey(rand.Reader, 2048) }\n";
 

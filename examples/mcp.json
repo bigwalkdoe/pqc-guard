@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pqc-guard": {
+      "command": "pqc-guard",
+      "args": ["mcp"]
+    }
+  }
+}

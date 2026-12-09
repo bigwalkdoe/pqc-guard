@@ -53,11 +53,7 @@ fn ignores_vendor_directories_and_unsupported_files() {
         "package x\nfunc f(){ rsa.GenerateKey(rand.Reader, 2048) }\n",
     )
     .unwrap();
-    fs::write(
-        dir.join("notes.txt"),
-        "rsa.GenerateKey(rand.Reader, 2048)",
-    )
-    .unwrap();
+    fs::write(dir.join("notes.txt"), "rsa.GenerateKey(rand.Reader, 2048)").unwrap();
     let r = scan_directory(&dir).unwrap();
     assert!(r.findings.is_empty());
     assert_eq!(r.files_scanned, 0);
@@ -75,10 +71,7 @@ fn empty_directory_is_a_valid_empty_report() {
 
 #[test]
 fn permission_denied_becomes_a_warning() {
-    let uid = std::process::Command::new("id")
-        .arg("-u")
-        .output()
-        .unwrap();
+    let uid = std::process::Command::new("id").arg("-u").output().unwrap();
     if String::from_utf8_lossy(&uid.stdout).trim() == "0" {
         return; // root can read anything
     }
