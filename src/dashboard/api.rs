@@ -17,6 +17,8 @@ pub struct AppState {
     pub storage: Arc<Storage>,
     pub token: Option<String>,
     pub webhook_url: Option<String>,
+    pub audit_log: Option<String>,
+    pub rate: Arc<std::sync::Mutex<(u32, std::time::Instant)>>,
 }
 
 #[derive(Deserialize)]
@@ -123,6 +125,18 @@ async fn ingest(
     headers: axum::http::HeaderMap,
     Json(body): Json<IngestBody>,
 ) -> Result<StatusCode, StatusCode> {
+    // Simple rate limit: 60 requests per minute globally.
+    {
+        let mut r = state.rate.lock().unwrap();
+        let now = std::time::Instant::now();
+        if now.duration_since(r.1).as_secs() >= 60 {
+            *r = (0, now);
+        }
+        if r.0 >= 60 {
+            return Err(StatusCode::TOO_MANY_REQUESTS);
+        }
+        r.0 += 1;
+    }
     check_auth(&state, &headers)?;
     state
         .storage
@@ -147,6 +161,23 @@ async fn ingest(
                     .json(&payload)
                     .send();
             }
+        }
+    }
+    if let Some(path) = &state.audit_log {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = writeln!(
+                f,
+                "{} {} {} {}",
+                chrono::Utc::now().to_rfc3339(),
+                body.repo,
+                body.commit,
+                StatusCode::CREATED
+            );
         }
     }
     Ok(StatusCode::CREATED)

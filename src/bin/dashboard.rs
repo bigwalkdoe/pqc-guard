@@ -18,16 +18,28 @@ struct Cli {
     token: Option<String>,
     #[arg(long, env = "PQC_DASHBOARD_WEBHOOK")]
     webhook_url: Option<String>,
+    #[arg(long)]
+    token_file: Option<String>,
+    #[arg(long)]
+    audit_log: Option<String>,
 }
 
 #[tokio::main]
 async fn main() {
     let cli = Cli::parse();
     let storage = Storage::open(&cli.db).expect("failed to open database");
+    let token = cli.token.or_else(|| {
+        cli.token_file
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|s| s.trim().to_string())
+    });
     let state = AppState {
         storage: std::sync::Arc::new(storage),
-        token: cli.token,
+        token,
         webhook_url: cli.webhook_url,
+        audit_log: cli.audit_log.clone(),
+        rate: std::sync::Arc::new(std::sync::Mutex::new((0, std::time::Instant::now()))),
     };
     let app = dashboard::api::router(state);
     let addr: SocketAddr = cli.bind.parse().expect("invalid bind address");
