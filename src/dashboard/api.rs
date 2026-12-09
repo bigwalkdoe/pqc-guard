@@ -1,0 +1,122 @@
+use std::sync::Arc;
+
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    http::StatusCode,
+    response::Html,
+    routing::{get, post},
+};
+use serde::Deserialize;
+
+use crate::dashboard::{storage::Storage, ui};
+use crate::scanner::ScanReport;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub storage: Arc<Storage>,
+    pub token: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct IngestBody {
+    pub repo: String,
+    pub commit: String,
+    pub branch: Option<String>,
+    pub report: ScanReport,
+}
+
+#[derive(Deserialize)]
+pub struct DriftQuery {
+    pub from: Option<i64>,
+    pub to: Option<i64>,
+}
+
+fn check_auth(state: &AppState, headers: &axum::http::HeaderMap) -> Result<(), StatusCode> {
+    let Some(token) = &state.token else {
+        return Ok(());
+    };
+    let provided = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "));
+    if provided == Some(token.as_str()) {
+        Ok(())
+    } else {
+        Err(StatusCode::UNAUTHORIZED)
+    }
+}
+
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .route("/", get(index))
+        .route("/api/repos", get(list_repos))
+        .route("/api/repos/:repo/reports", get(list_reports))
+        .route("/api/repos/:repo/drift", get(drift))
+        .route("/api/reports", post(ingest))
+        .with_state(state)
+}
+
+async fn index() -> Html<&'static str> {
+    Html(ui::HTML)
+}
+
+async fn list_repos(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Vec<crate::dashboard::RepoSummary>>, StatusCode> {
+    check_auth(&state, &headers)?;
+    state
+        .storage
+        .list_repos()
+        .map(Json)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn list_reports(
+    State(state): State<AppState>,
+    Path(repo): Path<String>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Vec<crate::dashboard::ReportRow>>, StatusCode> {
+    check_auth(&state, &headers)?;
+    state
+        .storage
+        .list_reports(&repo)
+        .map(Json)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn drift(
+    State(state): State<AppState>,
+    Path(repo): Path<String>,
+    Query(q): Query<DriftQuery>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<crate::dashboard::DriftResult>, StatusCode> {
+    check_auth(&state, &headers)?;
+    state
+        .storage
+        .drift(&repo, q.from, q.to)
+        .map(Json)
+        .map_err(|e| match e {
+            crate::dashboard::StorageError::NotFound(_) => StatusCode::NOT_FOUND,
+            _ => StatusCode::INTERNAL_SERVER_ERROR,
+        })
+}
+
+async fn ingest(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(body): Json<IngestBody>,
+) -> Result<StatusCode, StatusCode> {
+    check_auth(&state, &headers)?;
+    state
+        .storage
+        .insert_report(
+            &body.repo,
+            &body.commit,
+            body.branch.as_deref(),
+            &body.report,
+        )
+        .map(|_| StatusCode::CREATED)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}

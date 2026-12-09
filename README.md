@@ -205,6 +205,26 @@ Reports and recipes are migration guidance, not a certification of FIPS complian
 - `docs/superpowers/specs/` and `docs/superpowers/plans/` — design specs and implementation plans.
 - `docs/branch-protection.md` — manual branch protection settings (requires GitHub Pro on private repos).
 
+## Dashboard (optional)
+
+An optional org-wide drift dashboard ships behind the `dashboard` feature:
+
+```bash
+cargo build --release --features dashboard
+./target/release/pqc-guard-dashboard --bind 0.0.0.0:8080 --db ./pqc-guard.db
+```
+
+Ingest a scan report:
+
+```bash
+pqc-guard scan . --format json --output report.json
+curl -X POST http://localhost:8080/api/reports \
+  -H 'Content-Type: application/json' \
+  -d "{\"repo\":\"my-repo\",\"commit\":\"$(git rev-parse HEAD)\",\"report\":$(cat report.json)}"
+```
+
+The UI at `/` lists repos with latest counts; `/api/repos/:repo/drift` compares the last two reports. Set `--token` (or `PQC_DASHBOARD_TOKEN`) to require `Authorization: Bearer <token>`.
+
 ## Development
 
 ```bash

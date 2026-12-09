@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pqc-guard dashboard</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; color: #222; }
+  h1 { margin-bottom: 0.5rem; }
+  table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+  th, td { border: 1px solid #ddd; padding: 0.5rem; text-align: left; }
+  th { background: #f5f5f5; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+  .muted { color: #666; font-size: 0.9rem; }
+  input { padding: 0.4rem; width: 320px; }
+  button { padding: 0.4rem 0.8rem; }
+</style>
+</head>
+<body>
+<h1>pqc-guard dashboard</h1>
+<p class="muted">Org-wide post-quantum crypto drift. Ingest reports with <code>POST /api/reports</code>.</p>
+
+<div class="card">
+  <h2>Repositories</h2>
+  <table id="repos"><thead><tr><th>Repo</th><th>Latest commit</th><th>Findings</th><th>Critical</th><th>Moderate</th><th>Reports</th></tr></thead><tbody></tbody></table>
+</div>
+
+<div class="card">
+  <h2>Drift (last two reports)</h2>
+  <input id="repo" placeholder="repo name" />
+  <button onclick="loadDrift()">Load</button>
+  <pre id="drift" class="muted"></pre>
+</div>
+
+<script>
+async function loadRepos() {
+  const r = await fetch('/api/repos');
+  const repos = await r.json();
+  const tbody = document.querySelector('#repos tbody');
+  tbody.innerHTML = '';
+  for (const repo of repos) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${repo.name}</td><td>${repo.latest_commit || ''}</td><td>${repo.total}</td><td>${repo.critical}</td><td>${repo.moderate}</td><td>${repo.report_count}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+async function loadDrift() {
+  const repo = document.getElementById('repo').value;
+  const r = await fetch('/api/repos/' + encodeURIComponent(repo) + '/drift');
+  const d = await r.json();
+  document.getElementById('drift').textContent = JSON.stringify(d, null, 2);
+}
+loadRepos();
+setInterval(loadRepos, 10000);
+</script>
+</body>
+</html>
