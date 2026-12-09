@@ -181,6 +181,13 @@ Critical findings are Shor-vulnerable asymmetric algorithms. Moderate findings c
 
 Reports and recipes are migration guidance, not a certification of FIPS compliance. Validate APIs against the library versions you actually ship. The Rust `ml-dsa` crate, for example, has not been independently audited.
 
+## Documentation
+
+- `docs/architecture.md` — module map, scan flow, and contracts.
+- `CONTRIBUTING.md` — build, test, and contribution conventions.
+- `examples/` — scan, baseline, MCP, and action walkthroughs.
+- `docs/superpowers/specs/` and `docs/superpowers/plans/` — design specs and implementation plans.
+
 ## Development
 
 ```bash
