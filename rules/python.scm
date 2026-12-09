@@ -66,6 +66,12 @@
   function: (attribute) @fn
   (#match? @fn "(^|\\.)ssl\\.(SSLContext|create_default_context|wrap_socket)$")) @pqc.tls.classical
 
+; EdDSA key generation
+(call
+  function: (attribute) @fn
+  (#match? @fn "\\.generate$")
+  (#match? @fn "(^|\\.)ed25519\\.")) @pqc.eddsa.keygen
+
 ; SHA-1
 (call
   function: (attribute) @fn

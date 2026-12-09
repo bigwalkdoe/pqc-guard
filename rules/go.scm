@@ -80,6 +80,14 @@
   (#eq? @type "Config")
   (#eq? @key "CurvePreferences")) @pqc.tls.classical
 
+; EdDSA key generation
+(call_expression
+  function: (selector_expression
+    operand: (identifier) @pkg
+    field: (field_identifier) @func)
+  (#eq? @pkg "ed25519")
+  (#eq? @func "GenerateKey")) @pqc.eddsa.keygen
+
 ; SHA-1
 (call_expression
   function: (selector_expression

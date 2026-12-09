@@ -23,6 +23,7 @@ fn finds_each_go_asymmetric_primitive_once() {
             ("pqc-ecdsa-sign", "ECDSA"),
             ("pqc-ecdh-keygen", "ECDH-P-256"),
             ("pqc-dsa-keygen", "DSA"),
+            ("pqc-eddsa-keygen", "EdDSA"),
         ]
     );
     assert!(f.iter().all(|x| x.line_start >= 13));
