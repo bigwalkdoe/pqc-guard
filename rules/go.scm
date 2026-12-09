@@ -57,7 +57,7 @@
     field: (field_identifier) @func)
   (#eq? @_ecdh_pkg "ecdh")
   (#eq? @func "GenerateKey")
-  (#any-of? @pqc_curve "P256" "P384" "P521")) @pqc.ecdh.keygen
+  (#any-of? @pqc_curve "P256" "P384" "P521" "X25519")) @pqc.ecdh.keygen
 
 ; DSA key generation
 (call_expression

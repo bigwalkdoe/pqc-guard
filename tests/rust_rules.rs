@@ -16,6 +16,7 @@ fn finds_each_rust_primitive_once() {
             ("pqc-rsa-encrypt", "RSA"),
             ("pqc-rsa-sign", "RSA"),
             ("pqc-ecdh-exchange", "ECDH-P-256"),
+            ("pqc-ecdh-exchange", "ECDH-X25519"),
             ("pqc-ecdsa-keygen", "ECDSA-P-256"),
             ("pqc-eddsa-keygen", "EdDSA"),
         ]

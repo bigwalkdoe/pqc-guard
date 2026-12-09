@@ -17,6 +17,7 @@ func f() {
 	ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	ecdsa.SignASN1(rand.Reader, &ecdsa.PrivateKey{}, nil)
 	ecdh.P256().GenerateKey(rand.Reader)
+	ecdh.X25519().GenerateKey(rand.Reader)
 	dsa.GenerateKey(&dsa.PrivateKey{}, dsa.L2048N256)
 	ed25519.GenerateKey(rand.Reader)
 }

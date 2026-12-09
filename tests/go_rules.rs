@@ -22,6 +22,7 @@ fn finds_each_go_asymmetric_primitive_once() {
             ("pqc-ecdsa-keygen", "ECDSA-P-256"),
             ("pqc-ecdsa-sign", "ECDSA"),
             ("pqc-ecdh-keygen", "ECDH-P-256"),
+            ("pqc-ecdh-keygen", "ECDH-X25519"),
             ("pqc-dsa-keygen", "DSA"),
             ("pqc-eddsa-keygen", "EdDSA"),
         ]

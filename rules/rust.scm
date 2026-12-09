@@ -23,7 +23,7 @@
       value: (scoped_identifier
         name: (identifier) @pqc_curve)))
   (#match? @fn "(^|::)EphemeralPrivateKey::generate$")
-  (#match? @pqc_curve "^ECDH_P(256|384|521)$")) @pqc.ecdh.exchange
+  (#match? @pqc_curve "^(ECDH_P(256|384|521)|X25519)$")) @pqc.ecdh.exchange
 
 ; ECDSA key generation, with p256/p384/p521 curve from the path
 (call_expression
