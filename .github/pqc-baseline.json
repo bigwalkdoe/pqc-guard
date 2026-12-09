@@ -1,8 +1,56 @@
 {
   "root": ".",
-  "files_scanned": 48,
+  "files_scanned": 52,
   "files_skipped": 0,
   "findings": [
+    {
+      "id": "c34b155e-7dfb-5b4e-a34d-ed78fe1345ed",
+      "fingerprint": "5e08d4d8-ffc7-593e-9311-4ca9e1d537b3",
+      "rule_id": "pqc-cert-classical",
+      "file_path": "tests/fixtures/certs/ec.pem",
+      "line_start": 1,
+      "line_end": 1,
+      "language": "cert",
+      "primitive": "ECDSA",
+      "bits": null,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "",
+      "nist_replacement": "ML-DSA-65 (FIPS 204)",
+      "recommended_crate_or_pkg": "openssl / rustls / cryptography"
+    },
+    {
+      "id": "0e0d21ed-5031-5642-8364-155583851b9c",
+      "fingerprint": "d4c88844-9346-5b89-bd43-74de6634c882",
+      "rule_id": "pqc-cert-classical",
+      "file_path": "tests/fixtures/certs/rsa.der",
+      "line_start": 1,
+      "line_end": 1,
+      "language": "cert",
+      "primitive": "RSA-2048",
+      "bits": 2048,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "",
+      "nist_replacement": "ML-KEM-768 (FIPS 203) or ML-DSA-65 (FIPS 204) by use",
+      "recommended_crate_or_pkg": "openssl / rustls / cryptography"
+    },
+    {
+      "id": "cc0afc5b-5eed-5377-baa5-4582196c52b6",
+      "fingerprint": "a5c4d41a-43b8-55bd-9ebe-2bf16b1c7bbe",
+      "rule_id": "pqc-cert-classical",
+      "file_path": "tests/fixtures/certs/rsa.pem",
+      "line_start": 1,
+      "line_end": 1,
+      "language": "cert",
+      "primitive": "RSA-2048",
+      "bits": 2048,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "",
+      "nist_replacement": "ML-KEM-768 (FIPS 203) or ML-DSA-65 (FIPS 204) by use",
+      "recommended_crate_or_pkg": "openssl / rustls / cryptography"
+    },
     {
       "id": "c91df0d1-bdd4-5b08-bb13-4f1062972cc5",
       "fingerprint": "e7787ec5-3da0-5d7d-888c-689e82451778",
@@ -534,10 +582,11 @@
   ],
   "warnings": [],
   "counts": {
-    "total": 33,
-    "critical": 27,
+    "total": 36,
+    "critical": 30,
     "moderate": 6,
     "by_language": {
+      "cert": 3,
       "go": 11,
       "python": 10,
       "rust": 12
