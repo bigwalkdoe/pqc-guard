@@ -10,6 +10,21 @@ cargo install --path .
 
 The binary has no runtime services and no network calls. Scanning is local and repeatable.
 
+## Install from a release
+
+Prebuilt binaries are published on the [Releases page](https://github.com/bigwalkdoe/pqc-guard/releases) for Linux `x86_64` and `aarch64`. Each tarball ships with a `.sha256` checksum:
+
+```bash
+# Download (example: x86_64)
+curl -LO https://github.com/bigwalkdoe/pqc-guard/releases/latest/download/pqc-guard-x86_64-unknown-linux-gnu.tar.gz
+curl -LO https://github.com/bigwalkdoe/pqc-guard/releases/latest/download/pqc-guard-x86_64-unknown-linux-gnu.tar.gz.sha256
+
+# Verify and extract
+sha256sum -c pqc-guard-x86_64-unknown-linux-gnu.tar.gz.sha256
+tar -xzf pqc-guard-x86_64-unknown-linux-gnu.tar.gz
+install pqc-guard /usr/local/bin/
+```
+
 ## Scan
 
 ```bash
