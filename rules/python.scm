@@ -60,3 +60,13 @@
   (#match? @fn "\\.generate_(private_key|parameters)$")
   (#match? @fn "(^|\\.)dh\\.")
   (#eq? @k "key_size")) @pqc.dh.keygen
+
+; TLS contexts that default to classical groups
+(call
+  function: (attribute) @fn
+  (#match? @fn "(^|\\.)ssl\\.(SSLContext|create_default_context|wrap_socket)$")) @pqc.tls.classical
+
+; SHA-1
+(call
+  function: (attribute) @fn
+  (#match? @fn "(^|\\.)hashlib\\.sha1$")) @pqc.sha1

@@ -40,3 +40,8 @@
 (call_expression
   function: (scoped_identifier) @fn
   (#match? @fn "ed25519_dalek::SigningKey::generate$")) @pqc.eddsa.keygen
+
+; SHA-1
+(call_expression
+  function: (scoped_identifier) @fn
+  (#match? @fn "(^|::)Sha1::(new|digest)$")) @pqc.sha1

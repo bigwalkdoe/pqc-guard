@@ -66,3 +66,24 @@
     field: (field_identifier) @func)
   (#eq? @pkg "dsa")
   (#eq? @func "GenerateKey")) @pqc.dsa.keygen
+
+; TLS config with explicit classical curves
+(composite_literal
+  type: (qualified_type
+    package: (package_identifier) @pkg
+    name: (type_identifier) @type)
+  body: (literal_value
+    (keyed_element
+      key: (literal_element
+        (identifier) @key)))
+  (#eq? @pkg "tls")
+  (#eq? @type "Config")
+  (#eq? @key "CurvePreferences")) @pqc.tls.classical
+
+; SHA-1
+(call_expression
+  function: (selector_expression
+    operand: (identifier) @pkg
+    field: (field_identifier) @func)
+  (#eq? @pkg "sha1")
+  (#any-of? @func "New" "Sum")) @pqc.sha1
