@@ -206,3 +206,86 @@ fn compare_commands_reject_missing_or_invalid_baseline() {
     assert!(!invalid.stderr.is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn compare_commands_surface_scan_warnings() {
+    let dir = temp_dir("compare-warnings");
+    let clean = dir.join("clean");
+    std::fs::create_dir_all(&clean).unwrap();
+    let baseline = dir.join("empty.json");
+    let scan = bin()
+        .args(["scan"])
+        .arg(&clean)
+        .args(["--format", "json", "--output"])
+        .arg(&baseline)
+        .output()
+        .unwrap();
+    assert!(scan.status.success());
+
+    let unreadable = dir.join("bad.go");
+    std::fs::write(&unreadable, [0xff, 0xfe, 0x00]).unwrap();
+
+    for command in ["verify", "ci"] {
+        let out = bin()
+            .args([command])
+            .arg(&dir)
+            .args(["--baseline"])
+            .arg(&baseline)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{command}");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(stderr.contains("invalid UTF-8"), "{command}: {stderr}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn verify_warns_when_no_baseline_fingerprint_matches() {
+    let dir = temp_dir("verify-root-mismatch");
+    let baseline = dir.join("baseline.json");
+    let scan = bin()
+        .args(["scan", "tests/fixtures/go", "--format", "json", "--output"])
+        .arg(&baseline)
+        .output()
+        .unwrap();
+    assert!(scan.status.success());
+
+    let other = dir.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(
+        other.join("extra.go"),
+        r#"package extra
+
+import (
+    "crypto/rand"
+    "crypto/rsa"
+)
+
+func generate() {
+    rsa.GenerateKey(rand.Reader, 2048)
+}
+"#,
+    )
+    .unwrap();
+
+    let out = bin()
+        .args(["verify"])
+        .arg(&other)
+        .args(["--baseline"])
+        .arg(&baseline)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("Remaining: 0"),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("no baseline fingerprints matched"),
+        "{stderr}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}

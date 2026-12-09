@@ -148,7 +148,17 @@ fn run_scan(args: ScanArgs) -> Result<ExitCode> {
 fn run_verify(args: CompareArgs) -> Result<ExitCode> {
     let baseline = load_baseline(&args.baseline)?;
     let report = scan_directory(&args.path)?;
+    print_warnings(&report);
     let comparison = compare(&report, &baseline);
+
+    if !baseline.findings.is_empty()
+        && comparison.remaining.is_empty()
+        && !comparison.new.is_empty()
+    {
+        eprintln!(
+            "warning: no baseline fingerprints matched the current scan; were both runs started from the same root?"
+        );
+    }
 
     print_counts(&baseline, &comparison);
     for finding in &comparison.remaining {
@@ -168,6 +178,7 @@ fn run_verify(args: CompareArgs) -> Result<ExitCode> {
 fn run_ci(args: CompareArgs) -> Result<ExitCode> {
     let baseline = load_baseline(&args.baseline)?;
     let report = scan_directory(&args.path)?;
+    print_warnings(&report);
     let comparison = compare(&report, &baseline);
 
     print_counts(&baseline, &comparison);
@@ -180,6 +191,12 @@ fn run_ci(args: CompareArgs) -> Result<ExitCode> {
     } else {
         ExitCode::from(1)
     })
+}
+
+fn print_warnings(report: &ScanReport) {
+    for warning in &report.warnings {
+        eprintln!("warning: {warning}");
+    }
 }
 
 fn print_counts(baseline: &ScanReport, comparison: &Comparison) {

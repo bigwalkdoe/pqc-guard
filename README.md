@@ -70,6 +70,8 @@ pqc-guard ci . --baseline pqc-baseline.json
 
 Baselines are ordinary `scan --format json` reports; only `findings[].fingerprint` is matched. Fingerprints ignore line numbers but include the scan-relative path, rule, and normalized snippet, so create and compare a baseline from the same root. Duplicate identical calls are counted as separate occurrences, so removing one copy does not resolve the other.
 
+Create the baseline with the same root and scan options you compare against. A baseline made with `--min-severity critical` omits moderate findings, so `ci` reports them as new. Files the scanner skips are reported as warnings on stderr, but findings inside them are not visible to either gate. `verify` also warns when the baseline has findings but none of their fingerprints match the current scan, which usually means the two runs used different roots.
+
 Both commands print a `Baseline` / `Resolved` / `Remaining` / `New` summary and list findings sorted by location.
 
 ## MCP server
