@@ -39,11 +39,18 @@ inputs:
     description: Name of the uploaded artifact.
     required: false
     default: pqc-guard-sarif
+  version:
+    description: Release version to download (e.g. `v0.1.0`), or `latest`. Falls back to building from source if unavailable.
+    required: false
+    default: latest
 
 outputs:
   sarif-file:
     description: Path of the generated SARIF file.
     value: ${{ steps.scan.outputs.sarif-file }}
+  bin:
+    description: Path of the pqc-guard binary used.
+    value: ${{ steps.install.outputs.bin }}
 
 runs:
   using: composite
@@ -56,9 +63,46 @@ runs:
       with:
         workspaces: ${{ github.action_path }}
 
-    - name: Build pqc-guard
+    - name: Install pqc-guard
+      id: install
       shell: bash
-      run: cargo build --release --locked --manifest-path "$GITHUB_ACTION_PATH/Cargo.toml"
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64) target="x86_64-unknown-linux-gnu" ;;
+          aarch64) target="aarch64-unknown-linux-gnu" ;;
+          *) target="" ;;
+        esac
+
+        bin=""
+        tmp="${RUNNER_TEMP:-/tmp}"
+        if [ -n "$target" ]; then
+          mkdir -p "$GITHUB_ACTION_PATH/dist"
+          if [ "$INPUT_VERSION" = "latest" ]; then
+            base="https://github.com/bigwalkdoe/pqc-guard/releases/latest/download"
+          else
+            base="https://github.com/bigwalkdoe/pqc-guard/releases/download/${INPUT_VERSION}"
+          fi
+          asset="pqc-guard-${target}.tar.gz"
+          if curl -fsSL "${base}/${asset}" -o "${tmp}/${asset}" \
+             && curl -fsSL "${base}/${asset}.sha256" -o "${tmp}/${asset}.sha256" \
+             && (cd "$tmp" && sha256sum -c "${asset}.sha256") \
+             && tar -xzf "${tmp}/${asset}" -C "$GITHUB_ACTION_PATH/dist"; then
+            bin="$GITHUB_ACTION_PATH/dist/pqc-guard"
+          fi
+        fi
+
+        if [ -z "$bin" ] || [ ! -x "$bin" ]; then
+          cargo build --release --locked --manifest-path "$GITHUB_ACTION_PATH/Cargo.toml"
+          bin="$GITHUB_ACTION_PATH/target/release/pqc-guard"
+        fi
+
+        chmod +x "$bin"
+        echo "PQC_GUARD_BIN=$bin" >> "$GITHUB_ENV"
+        printf 'bin=%s\n' "$bin" >> "$GITHUB_OUTPUT"
 
     - name: Generate SARIF
       id: scan
@@ -72,7 +116,7 @@ runs:
         if [ "$sarif_dir" != "." ]; then
           mkdir -p "$sarif_dir"
         fi
-        "$GITHUB_ACTION_PATH/target/release/pqc-guard" scan "$INPUT_PATH" \
+        "$PQC_GUARD_BIN" scan "$INPUT_PATH" \
           --format sarif \
           --min-severity "$INPUT_MIN_SEVERITY" \
           --output "$INPUT_SARIF_FILE"
@@ -100,11 +144,10 @@ runs:
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_MIN_SEVERITY: ${{ inputs.min-severity }}
       run: |
-        bin="$GITHUB_ACTION_PATH/target/release/pqc-guard"
         if [ -n "$INPUT_BASELINE" ]; then
-          "$bin" ci "$INPUT_PATH" --baseline "$INPUT_BASELINE"
+          "$PQC_GUARD_BIN" ci "$INPUT_PATH" --baseline "$INPUT_BASELINE"
         else
-          "$bin" scan "$INPUT_PATH" \
+          "$PQC_GUARD_BIN" scan "$INPUT_PATH" \
             --min-severity "$INPUT_MIN_SEVERITY" \
             --fail-on "$INPUT_FAIL_ON"
         fi

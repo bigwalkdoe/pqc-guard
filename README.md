@@ -124,6 +124,7 @@ jobs:
 | `upload-artifact` | `true` | `true`, `false` | Upload the SARIF file as a workflow artifact. |
 | `upload-sarif` | `false` | `true`, `false` | Upload the SARIF file to GitHub code scanning. Requires `security-events: write`. |
 | `artifact-name` | `pqc-guard-sarif` | artifact name | Name of the uploaded artifact. |
+| `version` | `latest` | `latest` or `vX.Y.Z` | Release version to download. Falls back to building from source if unavailable. |
 
 Output: `sarif-file` — path of the generated SARIF file.
 
