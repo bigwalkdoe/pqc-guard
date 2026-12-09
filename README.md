@@ -74,6 +74,61 @@ Create the baseline with the same root and scan options you compare against. A b
 
 Both commands print a `Baseline` / `Resolved` / `Remaining` / `New` summary and list findings sorted by location.
 
+## GitHub Action
+
+The repository ships a composite action that builds the scanner from source. It expects a checked-out repository and installs its own Rust toolchain.
+
+```yaml
+name: pqc-guard
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: bigwalkdoe/pqc-guard@feat/weeks-1-2
+        with:
+          path: .
+          baseline: .github/pqc-baseline.json
+```
+
+| Input | Default | Values | Description |
+| --- | --- | --- | --- |
+| `path` | `.` | directory | Directory to scan, relative to the workspace. |
+| `baseline` | `""` | JSON report path | Report from `pqc-guard scan --format json`. When set, only new fingerprints fail the job. |
+| `fail-on` | `critical` | `never`, `critical`, `any` | Gate threshold when no baseline is set. |
+| `min-severity` | `all` | `all`, `critical` | Minimum severity in the SARIF report and the no-baseline gate. |
+| `sarif-file` | `pqc-guard.sarif` | file path | Output path for the SARIF file. Parent directories are created. |
+| `upload-artifact` | `true` | `true`, `false` | Upload the SARIF file as a workflow artifact. |
+| `upload-sarif` | `false` | `true`, `false` | Upload the SARIF file to GitHub code scanning. Requires `security-events: write`. |
+| `artifact-name` | `pqc-guard-sarif` | artifact name | Name of the uploaded artifact. |
+
+Output: `sarif-file` — path of the generated SARIF file.
+
+Gate rules:
+
+- With `baseline`, the job fails only when the scan contains a fingerprint absent from the baseline (`ci` semantics).
+- Without `baseline`, `fail-on` controls the gate.
+- `min-severity` filters the SARIF report and the no-baseline gate. In baseline mode the gate compares the full scan, because `ci` has no severity filter; a baseline created with `--min-severity critical` omits moderate findings, so those appear as new.
+- The baseline must come from the same root as `path`; fingerprints include the scan-relative path.
+
+Artifact upload is on by default and runs before the gate, so a failing scan still leaves the SARIF file for triage. To publish to GitHub code scanning, set `upload-sarif: true` and grant `security-events: write`; this needs GitHub Advanced Security on private repositories.
+
+Create a baseline from the repository root:
+
+```bash
+pqc-guard scan . --format json --output .github/pqc-baseline.json
+```
+
+The action builds from source with `cargo build --release --locked`, so the repository must be checked out and the `Cargo.lock` must be committed. The dogfood workflow in this repository uses `uses: ./` from the same commit.
+
 ## MCP server
 
 `pqc-guard mcp` serves two tools over MCP stdio. Point your agent at `examples/mcp.json`:
