@@ -87,8 +87,8 @@ fn run() -> Result<ExitCode> {
     match cli.command {
         Commands::Scan(args) => run_scan(args),
         Commands::Mcp => {
-            eprintln!("error: the MCP server is not available in this build yet");
-            Ok(ExitCode::from(2))
+            tokio::runtime::Runtime::new()?.block_on(pqc_guard::mcp::run_mcp())?;
+            Ok(ExitCode::SUCCESS)
         }
     }
 }
