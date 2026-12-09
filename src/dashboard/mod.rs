@@ -1,4 +1,5 @@
 pub mod api;
+pub mod billing;
 pub mod storage;
 pub mod ui;
 

@@ -82,7 +82,7 @@ impl Storage {
     fn init(&self) -> Result<(), StorageError> {
         let conn = self.conn.lock().unwrap();
         conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS orgs (name TEXT PRIMARY KEY, created_at TEXT NOT NULL);
+            "CREATE TABLE IF NOT EXISTS orgs (name TEXT PRIMARY KEY, created_at TEXT NOT NULL, tier TEXT NOT NULL DEFAULT 'community');
              CREATE TABLE IF NOT EXISTS repos (name TEXT PRIMARY KEY, org TEXT NOT NULL DEFAULT 'default');
              CREATE TABLE IF NOT EXISTS reports (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -104,6 +104,7 @@ impl Storage {
             "INSERT OR IGNORE INTO orgs(name, created_at) VALUES ('default', ?1)",
             params![chrono::Utc::now().to_rfc3339()],
         )?;
+        let _ = conn.execute("ALTER TABLE orgs ADD COLUMN tier TEXT NOT NULL DEFAULT 'community'", []);
         Ok(())
     }
 
@@ -193,6 +194,26 @@ impl Storage {
             });
         }
         Ok(out)
+    }
+
+    pub fn set_org_tier(&self, org: &str, tier: &str) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT OR IGNORE INTO orgs(name, created_at) VALUES (?1, ?2)",
+            params![org, chrono::Utc::now().to_rfc3339()],
+        )?;
+        conn.execute(
+            "UPDATE orgs SET tier = ?1 WHERE name = ?2",
+            params![tier, org],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_org_tier(&self, org: &str) -> Result<String, StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare("SELECT tier FROM orgs WHERE name = ?1")?;
+        let tier: String = stmt.query_row(params![org], |r| r.get(0))?;
+        Ok(tier)
     }
 
     pub fn list_reports(&self, repo: &str) -> Result<Vec<ReportRow>, StorageError> {
