@@ -12,6 +12,11 @@ use serde::Deserialize;
 use crate::dashboard::{storage::Storage, ui};
 use crate::scanner::ScanReport;
 
+#[derive(Deserialize)]
+pub struct OrgQuery {
+    pub org: Option<String>,
+}
+
 #[derive(Clone)]
 pub struct AppState {
     pub storage: Arc<Storage>,
@@ -23,6 +28,7 @@ pub struct AppState {
 
 #[derive(Deserialize)]
 pub struct IngestBody {
+    pub org: Option<String>,
     pub repo: String,
     pub commit: String,
     pub branch: Option<String>,
@@ -67,12 +73,13 @@ async fn index() -> Html<&'static str> {
 
 async fn list_repos(
     State(state): State<AppState>,
+    Query(q): Query<OrgQuery>,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<Vec<crate::dashboard::RepoSummary>>, StatusCode> {
     check_auth(&state, &headers)?;
     state
         .storage
-        .list_repos()
+        .list_repos(q.org.as_deref())
         .map(Json)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
@@ -138,9 +145,11 @@ async fn ingest(
         r.0 += 1;
     }
     check_auth(&state, &headers)?;
+    let org = body.org.as_deref().unwrap_or("default");
     state
         .storage
         .insert_report(
+            org,
             &body.repo,
             &body.commit,
             body.branch.as_deref(),

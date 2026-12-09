@@ -88,6 +88,10 @@ struct IngestArgs {
     #[arg(long)]
     url: String,
 
+    /// Organization name.
+    #[arg(long, default_value = "default")]
+    org: String,
+
     /// Repository name.
     #[arg(long)]
     repo: String,
@@ -292,6 +296,7 @@ fn run_ingest(args: IngestArgs) -> Result<ExitCode> {
     };
 
     let body = serde_json::json!({
+        "org": args.org,
         "repo": args.repo,
         "commit": args.commit,
         "branch": args.branch,

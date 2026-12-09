@@ -28,6 +28,7 @@ pub struct ReportRow {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RepoSummary {
+    pub org: String,
     pub name: String,
     pub latest_commit: Option<String>,
     pub total: usize,
@@ -81,7 +82,8 @@ impl Storage {
     fn init(&self) -> Result<(), StorageError> {
         let conn = self.conn.lock().unwrap();
         conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS repos (name TEXT PRIMARY KEY);
+            "CREATE TABLE IF NOT EXISTS orgs (name TEXT PRIMARY KEY, created_at TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS repos (name TEXT PRIMARY KEY, org TEXT NOT NULL DEFAULT 'default');
              CREATE TABLE IF NOT EXISTS reports (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 repo TEXT NOT NULL,
@@ -93,11 +95,21 @@ impl Storage {
                 FOREIGN KEY(repo) REFERENCES repos(name)
              );",
         )?;
+        // Backfill org column for older schemas.
+        let _ = conn.execute(
+            "ALTER TABLE repos ADD COLUMN org TEXT NOT NULL DEFAULT 'default'",
+            [],
+        );
+        conn.execute(
+            "INSERT OR IGNORE INTO orgs(name, created_at) VALUES ('default', ?1)",
+            params![chrono::Utc::now().to_rfc3339()],
+        )?;
         Ok(())
     }
 
     pub fn insert_report(
         &self,
+        org: &str,
         repo: &str,
         commit: &str,
         branch: Option<&str>,
@@ -107,8 +119,12 @@ impl Storage {
         let now = chrono::Utc::now().to_rfc3339();
         let conn = self.conn.lock().unwrap();
         conn.execute(
-            "INSERT OR REPLACE INTO repos(name) VALUES (?1)",
-            params![repo],
+            "INSERT OR IGNORE INTO orgs(name, created_at) VALUES (?1, ?2)",
+            params![org, now],
+        )?;
+        conn.execute(
+            "INSERT OR REPLACE INTO repos(name, org) VALUES (?1, ?2)",
+            params![repo, org],
         )?;
         conn.execute(
             "INSERT OR REPLACE INTO reports(repo, commit_sha, branch, scanned_at, report_json) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -117,25 +133,49 @@ impl Storage {
         Ok(conn.last_insert_rowid())
     }
 
-    pub fn list_repos(&self) -> Result<Vec<RepoSummary>, StorageError> {
+    pub fn list_repos(&self, org: Option<&str>) -> Result<Vec<RepoSummary>, StorageError> {
         let conn = self.conn.lock().unwrap();
-        let mut stmt = conn.prepare(
-            "SELECT r.name,
+        let sql = if org.is_some() {
+            "SELECT r.name, r.org,
                     (SELECT commit_sha FROM reports WHERE repo = r.name ORDER BY id DESC LIMIT 1),
                     (SELECT report_json FROM reports WHERE repo = r.name ORDER BY id DESC LIMIT 1),
                     (SELECT COUNT(*) FROM reports WHERE repo = r.name)
-             FROM repos r ORDER BY r.name",
-        )?;
-        let rows = stmt.query_map([], |row| {
-            let name: String = row.get(0)?;
-            let latest_commit: Option<String> = row.get(1)?;
-            let report_json: Option<String> = row.get(2)?;
-            let count: i64 = row.get(3)?;
-            Ok((name, latest_commit, report_json, count))
-        })?;
+             FROM repos r WHERE r.org = ?1 ORDER BY r.name"
+        } else {
+            "SELECT r.name, r.org,
+                    (SELECT commit_sha FROM reports WHERE repo = r.name ORDER BY id DESC LIMIT 1),
+                    (SELECT report_json FROM reports WHERE repo = r.name ORDER BY id DESC LIMIT 1),
+                    (SELECT COUNT(*) FROM reports WHERE repo = r.name)
+             FROM repos r ORDER BY r.name"
+        };
+        let mut stmt = conn.prepare(sql)?;
+        let rows: Vec<(String, String, Option<String>, Option<String>, i64)> = if let Some(o) = org
+        {
+            stmt.query_map(params![o], |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?
+        } else {
+            stmt.query_map([], |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?
+        };
         let mut out = Vec::new();
         for r in rows {
-            let (name, latest_commit, report_json, count) = r?;
+            let (name, org, latest_commit, report_json, count) = r;
             let (total, critical, moderate) = match report_json {
                 Some(j) => serde_json::from_str::<ScanReport>(&j)
                     .map(|rep| (rep.counts.total, rep.counts.critical, rep.counts.moderate))
@@ -143,6 +183,7 @@ impl Storage {
                 None => (0, 0, 0),
             };
             out.push(RepoSummary {
+                org,
                 name,
                 latest_commit,
                 total,
