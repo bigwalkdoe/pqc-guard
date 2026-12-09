@@ -25,6 +25,7 @@ pub struct Packages {
     pub go: &'static str,
     pub python: &'static str,
     pub rust: &'static str,
+    pub java: &'static str,
 }
 
 impl Packages {
@@ -33,6 +34,7 @@ impl Packages {
             "go" => Some(self.go),
             "python" => Some(self.python),
             "rust" => Some(self.rust),
+            "java" => Some(self.java),
             _ => None,
         }
     }
@@ -95,6 +97,11 @@ const MIXED_RS: &str = "ml-kem + rustls with aws-lc-rs; ML-DSA via ml-dsa";
 const TLS_GO: &str = "crypto/tls (tls.X25519MLKEM768)";
 const TLS_PY: &str = "ssl + OpenSSL 3.5";
 const TLS_RS: &str = "rustls with aws-lc-rs";
+const MIXED_JAVA: &str = "BouncyCastle / JDK 21+ (JEP 496 ML-KEM)";
+const MLKEM_JAVA: &str = "JDK 21+ (JEP 496)";
+const MLDSA_JAVA: &str = "BouncyCastle";
+const SHA_JAVA: &str = "java.security.MessageDigest (SHA-384/512)";
+const TLS_JAVA: &str = "javax.net.ssl (JDK 21+ hybrid)";
 const SHA_GO: &str = "crypto/sha512";
 const SHA_PY: &str = "hashlib.sha384/sha512";
 const SHA_RS: &str = "sha2";
@@ -111,6 +118,7 @@ const RULE_RSA_KEYGEN: RuleSpec = RuleSpec {
         go: MIXED_GO,
         python: MIXED_PY,
         rust: MIXED_RS,
+        java: MIXED_JAVA,
     },
 };
 
@@ -126,6 +134,7 @@ const RULE_RSA_ENCRYPT: RuleSpec = RuleSpec {
         go: MLKEM_GO,
         python: MLKEM_PY,
         rust: MLKEM_RS,
+        java: MLKEM_JAVA,
     },
 };
 
@@ -141,6 +150,7 @@ const RULE_RSA_SIGN: RuleSpec = RuleSpec {
         go: MLDSA_GO,
         python: MLDSA_PY,
         rust: MLDSA_RS,
+        java: MLDSA_JAVA,
     },
 };
 
@@ -156,6 +166,7 @@ const RULE_ECDSA_KEYGEN: RuleSpec = RuleSpec {
         go: MLDSA_GO,
         python: MLDSA_PY,
         rust: MLDSA_RS,
+        java: MLDSA_JAVA,
     },
 };
 
@@ -171,6 +182,7 @@ const RULE_ECDSA_SIGN: RuleSpec = RuleSpec {
         go: MLDSA_GO,
         python: MLDSA_PY,
         rust: MLDSA_RS,
+        java: MLDSA_JAVA,
     },
 };
 
@@ -186,6 +198,7 @@ const RULE_EDDSA_KEYGEN: RuleSpec = RuleSpec {
         go: MLDSA_GO,
         python: MLDSA_PY,
         rust: MLDSA_RS,
+        java: MLDSA_JAVA,
     },
 };
 
@@ -201,6 +214,7 @@ const RULE_ECDH_KEYGEN: RuleSpec = RuleSpec {
         go: MLKEM_GO,
         python: MLKEM_PY,
         rust: MLKEM_RS,
+        java: MLKEM_JAVA,
     },
 };
 
@@ -216,6 +230,7 @@ const RULE_ECDH_EXCHANGE: RuleSpec = RuleSpec {
         go: MLKEM_GO,
         python: MLKEM_PY,
         rust: MLKEM_RS,
+        java: MLKEM_JAVA,
     },
 };
 
@@ -231,6 +246,7 @@ const RULE_DSA_KEYGEN: RuleSpec = RuleSpec {
         go: MLDSA_GO,
         python: MLDSA_PY,
         rust: MLDSA_RS,
+        java: MLDSA_JAVA,
     },
 };
 
@@ -246,6 +262,7 @@ const RULE_DH_KEYGEN: RuleSpec = RuleSpec {
         go: MLKEM_GO,
         python: MLKEM_PY,
         rust: MLKEM_RS,
+        java: MLKEM_JAVA,
     },
 };
 
@@ -261,6 +278,7 @@ const RULE_TLS_CLASSICAL: RuleSpec = RuleSpec {
         go: TLS_GO,
         python: TLS_PY,
         rust: TLS_RS,
+        java: TLS_JAVA,
     },
 };
 
@@ -276,6 +294,7 @@ const RULE_SHA1: RuleSpec = RuleSpec {
         go: SHA_GO,
         python: SHA_PY,
         rust: SHA_RS,
+        java: SHA_JAVA,
     },
 };
 

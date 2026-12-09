@@ -13,6 +13,7 @@ pub enum Language {
     Go,
     Python,
     Rust,
+    Java,
 }
 
 impl Language {
@@ -21,6 +22,7 @@ impl Language {
             "go" => Some(Language::Go),
             "py" => Some(Language::Python),
             "rs" => Some(Language::Rust),
+            "java" => Some(Language::Java),
             _ => None,
         }
     }
@@ -30,6 +32,7 @@ impl Language {
             Language::Go => "go",
             Language::Python => "python",
             Language::Rust => "rust",
+            Language::Java => "java",
         }
     }
 
@@ -38,6 +41,7 @@ impl Language {
             Language::Go => tree_sitter_go::LANGUAGE.into(),
             Language::Python => tree_sitter_python::LANGUAGE.into(),
             Language::Rust => tree_sitter_rust::LANGUAGE.into(),
+            Language::Java => tree_sitter_java::LANGUAGE.into(),
         }
     }
 }
@@ -50,6 +54,7 @@ struct QuerySet {
     go: Query,
     python: Query,
     rust: Query,
+    java: Query,
 }
 
 impl QuerySet {
@@ -58,6 +63,7 @@ impl QuerySet {
             Language::Go => &self.go,
             Language::Python => &self.python,
             Language::Rust => &self.rust,
+            Language::Java => &self.java,
         }
     }
 }
@@ -72,6 +78,7 @@ static QUERIES: LazyLock<QuerySet> = LazyLock::new(|| QuerySet {
     go: compile(Language::Go, include_str!("../../rules/go.scm")),
     python: compile(Language::Python, include_str!("../../rules/python.scm")),
     rust: compile(Language::Rust, include_str!("../../rules/rust.scm")),
+    java: compile(Language::Java, include_str!("../../rules/java.scm")),
 });
 
 pub fn scan_source(
@@ -226,6 +233,12 @@ fn normalize_curve(raw: &str) -> String {
         lower = rest.to_string();
     }
     if let Some(rest) = lower.strip_prefix("elliptic.") {
+        lower = rest.to_string();
+    }
+    if let Some(rest) = lower.strip_prefix("curve") {
+        lower = rest.to_string();
+    }
+    if let Some(rest) = lower.strip_prefix("tls.") {
         lower = rest.to_string();
     }
     match lower.as_str() {
