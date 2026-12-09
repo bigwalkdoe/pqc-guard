@@ -1,0 +1,110 @@
+name: pqc-guard
+description: Scan for quantum-vulnerable cryptography, emit SARIF, and fail on new findings.
+author: bigwalkdoe
+
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  path:
+    description: Directory to scan, relative to the workspace.
+    required: false
+    default: "."
+  baseline:
+    description: JSON report from `pqc-guard scan --format json`. When set, only new fingerprints fail the job.
+    required: false
+    default: ""
+  fail-on:
+    description: Gate threshold when no baseline is set (`never`, `critical`, or `any`).
+    required: false
+    default: critical
+  min-severity:
+    description: Minimum severity for the SARIF report and the no-baseline gate (`all` or `critical`).
+    required: false
+    default: all
+  sarif-file:
+    description: Output path for the SARIF file.
+    required: false
+    default: pqc-guard.sarif
+  upload-artifact:
+    description: Upload the SARIF file as a workflow artifact.
+    required: false
+    default: "true"
+  upload-sarif:
+    description: "Upload the SARIF file to GitHub code scanning. Requires `security-events: write`."
+    required: false
+    default: "false"
+  artifact-name:
+    description: Name of the uploaded artifact.
+    required: false
+    default: pqc-guard-sarif
+
+outputs:
+  sarif-file:
+    description: Path of the generated SARIF file.
+    value: ${{ steps.scan.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@stable
+
+    - name: Cache Rust build
+      uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: ${{ github.action_path }}
+
+    - name: Build pqc-guard
+      shell: bash
+      run: cargo build --release --locked --manifest-path "$GITHUB_ACTION_PATH/Cargo.toml"
+
+    - name: Generate SARIF
+      id: scan
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_MIN_SEVERITY: ${{ inputs.min-severity }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        sarif_dir="$(dirname "$INPUT_SARIF_FILE")"
+        if [ "$sarif_dir" != "." ]; then
+          mkdir -p "$sarif_dir"
+        fi
+        "$GITHUB_ACTION_PATH/target/release/pqc-guard" scan "$INPUT_PATH" \
+          --format sarif \
+          --min-severity "$INPUT_MIN_SEVERITY" \
+          --output "$INPUT_SARIF_FILE"
+        printf 'sarif-file=%s\n' "$INPUT_SARIF_FILE" >> "$GITHUB_OUTPUT"
+
+    - name: Upload SARIF artifact
+      if: ${{ inputs.upload-artifact == 'true' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.sarif-file }}
+        if-no-files-found: error
+
+    - name: Upload SARIF to code scanning
+      if: ${{ inputs.upload-sarif == 'true' }}
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+
+    - name: Enforce gate
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_MIN_SEVERITY: ${{ inputs.min-severity }}
+      run: |
+        bin="$GITHUB_ACTION_PATH/target/release/pqc-guard"
+        if [ -n "$INPUT_BASELINE" ]; then
+          "$bin" ci "$INPUT_PATH" --baseline "$INPUT_BASELINE"
+        else
+          "$bin" scan "$INPUT_PATH" \
+            --min-severity "$INPUT_MIN_SEVERITY" \
+            --fail-on "$INPUT_FAIL_ON"
+        fi
