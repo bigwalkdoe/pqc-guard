@@ -68,6 +68,19 @@ pqc-guard scan . --fail-on critical
 
 The scan is deterministic: findings are sorted, IDs are stable UUIDv5 values, and CBOM serial numbers depend only on the discovered components. Set `SOURCE_DATE_EPOCH` to pin the CBOM metadata timestamp for reproducible builds.
 
+## Additional scanning
+
+Beyond source code, pqc-guard can inspect:
+
+```bash
+# X.509 certificates (PEM/DER) in the tree are scanned automatically.
+# Dependency lockfiles (Cargo.lock, go.mod, requirements.txt) are scanned automatically.
+# ELF/Mach-O/PE binaries are scanned automatically for linked crypto libraries.
+
+# Probe a live TLS endpoint's certificate
+pqc-guard scan-tls example.com:443
+```
+
 ## Baselines and CI
 
 Adopt the scanner incrementally by saving current findings as a baseline, then failing only on findings that are not in it:
@@ -185,19 +198,22 @@ The recipes are embedded from `playbooks/fips_203_mlkem.md` and `playbooks/fips_
 | `pqc-ecdh-exchange` | ECDH | key derivation | critical | ML-KEM-768 (FIPS 203) |
 | `pqc-dsa-keygen` | DSA | key generation | critical | ML-DSA-65 (FIPS 204) |
 | `pqc-dh-keygen` | DH | key generation | critical | ML-KEM-768 (FIPS 203) |
-| `pqc-tls-classical` | TLS | protocol configuration | moderate | X25519MLKEM768 (FIPS 203 hybrid) |
-| `pqc-sha1` | SHA-1 | digest | moderate | SHA-384 or SHA-512 (FIPS 180-4) |
+| `pqc-cert-classical` | TLS / cert | X.509 certificate | critical | ML-DSA-65 (FIPS 204) / ML-KEM-768 (FIPS 203) |
+| `pqc-dep-classical` | Dependency | lockfile package | moderate | Review transitive dependency for PQC readiness |
+| `pqc-binary-crypto` | Binary | linked library | moderate | Inspect linked crypto libraries |
+| `pqc-tls-endpoint` | TLS | live endpoint cert | critical | ML-KEM (FIPS 203) / ML-DSA (FIPS 204) |
 
 Critical findings are Shor-vulnerable asymmetric algorithms. Moderate findings cover SHA-1 and explicit classical-only TLS curves. Go 1.24 and newer default to the hybrid `X25519MLKEM768` group, so a bare `tls.Config` is not flagged; only an explicit classical `CurvePreferences` list is.
 
 ## Limitations
 
 - No automatic baseline update or inline suppression comments; scope a baseline to the files being migrated.
-- No X.509 parsing or certificate-chain inspection.
 - No AES key-size inference.
 - No Ed25519 *usage* detection beyond key generation.
 - Tree-sitter patterns are conservative: a finding means the pattern is present, not that the code is reachable or exploitable.
-- No network, package-manager, or dependency analysis. Rules report source-level API use.
+- Dependency scanning is name-based: it flags known classical-crypto packages in lockfiles, not transitive reachability.
+- X.509 scanning inspects public-key algorithms only; no chain validation or trust evaluation.
+- Container/binary scanning extracts linked-library markers; it does not deeply analyze compiled code.
 
 Reports and recipes are migration guidance, not a certification of FIPS compliance. Validate APIs against the library versions you actually ship. The Rust `ml-dsa` crate, for example, has not been independently audited.
 
@@ -228,6 +244,8 @@ curl -X POST http://localhost:8080/api/reports \
 ```
 
 The UI at `/` lists repos with latest counts; `/api/repos/:repo/drift` compares the last two reports. Set `--token` (or `PQC_DASHBOARD_TOKEN`) to require `Authorization: Bearer <token>`.
+
+Features: multi-tenant org scoping (`--org`), trend chart (`/api/repos/:repo/timeline`), webhook alerts on new findings (`--webhook-url`), rate limiting (60 req/min), audit log (`--audit-log`), token-from-file (`--token-file`), and a CLI ingest command (`pqc-guard dashboard ingest`).
 
 Ingest from the CLI instead of hand-crafting curl:
 
