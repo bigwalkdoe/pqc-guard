@@ -1,2 +1,4 @@
 /.worktrees/
 /target
+*.cbom.json
+*.sarif

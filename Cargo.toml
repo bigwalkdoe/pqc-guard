@@ -1,0 +1,27 @@
+[package]
+name = "pqc-guard"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Deterministic Post-Quantum Cryptography scanner and MCP remediation server"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+tokio = { version = "1.43", features = ["full"] }
+anyhow = "1.0"
+thiserror = "2.0"
+rmcp = { version = "=3.12.1", features = ["server", "macros", "transport-io", "schemars"] }
+schemars = "1"
+ignore = "0.4"
+rayon = "1.10"
+tree-sitter = "0.27.2"
+tree-sitter-python = "0.25"
+tree-sitter-go = "0.25"
+tree-sitter-rust = "0.24"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+uuid = { version = "1.11", features = ["v5"] }
+chrono = { version = "0.4", features = ["serde"] }
+
+[profile.release]
+lto = true
