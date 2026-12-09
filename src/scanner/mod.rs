@@ -9,6 +9,7 @@ use tree_sitter::Parser;
 use x509_parser::prelude::*;
 use x509_parser::public_key::PublicKey;
 
+pub mod deps;
 pub mod engine;
 pub mod rules;
 
@@ -55,6 +56,7 @@ pub fn scan_directory(root: &Path) -> Result<ScanReport, ScanError> {
     let mut warnings = Vec::new();
     let mut files: Vec<PathBuf> = Vec::new();
     let mut cert_files: Vec<PathBuf> = Vec::new();
+    let mut dep_files: Vec<PathBuf> = Vec::new();
     let walker = WalkBuilder::new(root)
         .standard_filters(true)
         .follow_links(false)
@@ -75,6 +77,8 @@ pub fn scan_directory(root: &Path) -> Result<ScanReport, ScanError> {
                     files.push(entry.into_path());
                 } else if is_cert_file(entry.path()) {
                     cert_files.push(entry.into_path());
+                } else if crate::scanner::deps::is_dep_file(entry.path()) {
+                    dep_files.push(entry.into_path());
                 }
             }
             Err(error) => warnings.push(error.to_string()),
@@ -82,6 +86,7 @@ pub fn scan_directory(root: &Path) -> Result<ScanReport, ScanError> {
     }
     files.sort();
     cert_files.sort();
+    dep_files.sort();
 
     let outcomes: Vec<FileOutcome> = files
         .par_iter()
@@ -114,6 +119,10 @@ pub fn scan_directory(root: &Path) -> Result<ScanReport, ScanError> {
         if let Some(warning) = outcome.warning {
             warnings.push(warning);
         }
+    }
+    for path in &dep_files {
+        findings.extend(crate::scanner::deps::scan_dep_file(root, path));
+        files_scanned += 1;
     }
 
     findings.sort_by(|a, b| {
