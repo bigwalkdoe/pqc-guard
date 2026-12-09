@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   test:
@@ -65,6 +67,18 @@ jobs:
           tar -czf "pqc-guard-${{ matrix.target }}.tar.gz" -C dist pqc-guard
           sha256sum "pqc-guard-${{ matrix.target }}.tar.gz" > "pqc-guard-${{ matrix.target }}.tar.gz.sha256"
 
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: "pqc-guard-${{ matrix.target }}.spdx.json"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "pqc-guard-${{ matrix.target }}.tar.gz"
+
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
@@ -72,6 +86,7 @@ jobs:
           path: |
             pqc-guard-${{ matrix.target }}.tar.gz
             pqc-guard-${{ matrix.target }}.tar.gz.sha256
+            pqc-guard-${{ matrix.target }}.spdx.json
           if-no-files-found: error
 
   release:

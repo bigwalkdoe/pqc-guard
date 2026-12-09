@@ -23,6 +23,10 @@ curl -LO https://github.com/bigwalkdoe/pqc-guard/releases/latest/download/pqc-gu
 sha256sum -c pqc-guard-x86_64-unknown-linux-gnu.tar.gz.sha256
 tar -xzf pqc-guard-x86_64-unknown-linux-gnu.tar.gz
 install pqc-guard /usr/local/bin/
+
+## Homebrew (template)
+
+A starter formula lives in `Formula/pqc-guard.rb`. To publish via a tap, copy it into your tap repository and update the version + SHA256 per release.
 ```
 
 ## Scan
