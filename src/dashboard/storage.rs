@@ -37,6 +37,15 @@ pub struct RepoSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TimelinePoint {
+    pub commit: String,
+    pub scanned_at: String,
+    pub total: usize,
+    pub critical: usize,
+    pub moderate: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DriftResult {
     pub from_commit: String,
     pub to_commit: String,
@@ -223,5 +232,23 @@ impl Storage {
             new: comparison.new.len(),
             new_findings,
         })
+    }
+
+    pub fn timeline(&self, repo: &str) -> Result<Vec<TimelinePoint>, StorageError> {
+        let reports = self.list_reports(repo)?;
+        // list_reports returns newest first; reverse to chronological.
+        let mut pts: Vec<TimelinePoint> = reports
+            .into_iter()
+            .rev()
+            .map(|r| TimelinePoint {
+                commit: r.commit,
+                scanned_at: r.scanned_at,
+                total: r.report.counts.total,
+                critical: r.report.counts.critical,
+                moderate: r.report.counts.moderate,
+            })
+            .collect();
+        let _ = &mut pts;
+        Ok(pts)
     }
 }

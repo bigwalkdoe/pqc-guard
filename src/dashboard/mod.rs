@@ -3,4 +3,4 @@ pub mod storage;
 pub mod ui;
 
 pub use api::AppState;
-pub use storage::{DriftResult, RepoSummary, ReportRow, Storage, StorageError};
+pub use storage::{DriftResult, RepoSummary, ReportRow, Storage, StorageError, TimelinePoint};

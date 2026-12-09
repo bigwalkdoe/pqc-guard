@@ -25,6 +25,14 @@
 </div>
 
 <div class="card">
+  <h2>Trend</h2>
+  <input id="trendrepo" placeholder="repo name" />
+  <button onclick="loadTrend()">Load</button>
+  <svg id="chart" width="600" height="200" style="margin-top:1rem"></svg>
+  <pre id="trend" class="muted"></pre>
+</div>
+
+<div class="card">
   <h2>Drift (last two reports)</h2>
   <input id="repo" placeholder="repo name" />
   <button onclick="loadDrift()">Load</button>
@@ -48,6 +56,30 @@ async function loadDrift() {
   const r = await fetch('/api/repos/' + encodeURIComponent(repo) + '/drift');
   const d = await r.json();
   document.getElementById('drift').textContent = JSON.stringify(d, null, 2);
+}
+async function loadTrend() {
+  const repo = document.getElementById('trendrepo').value;
+  const r = await fetch('/api/repos/' + encodeURIComponent(repo) + '/timeline');
+  const pts = await r.json();
+  document.getElementById('trend').textContent = JSON.stringify(pts, null, 2);
+  const svg = document.getElementById('chart');
+  svg.innerHTML = '';
+  if (!pts.length) return;
+  const max = Math.max(...pts.map(p => p.total), 1);
+  const w = 600, h = 200, pad = 20;
+  const step = pts.length > 1 ? (w - 2*pad) / (pts.length - 1) : 0;
+  function line(key, color) {
+    const d = pts.map((p, i) => (i===0?'M':'L') + (pad + i*step) + ',' + (h - pad - (p[key]/max)*(h-2*pad))).join(' ');
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill','none');
+    path.setAttribute('stroke', color);
+    path.setAttribute('stroke-width','2');
+    svg.appendChild(path);
+  }
+  line('total', '#333');
+  line('critical', '#c00');
+  line('moderate', '#c90');
 }
 loadRepos();
 setInterval(loadRepos, 10000);

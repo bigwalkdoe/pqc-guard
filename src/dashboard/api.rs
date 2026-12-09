@@ -53,6 +53,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/repos", get(list_repos))
         .route("/api/repos/:repo/reports", get(list_reports))
         .route("/api/repos/:repo/drift", get(drift))
+        .route("/api/repos/:repo/timeline", get(timeline))
         .route("/api/reports", post(ingest))
         .with_state(state)
 }
@@ -101,6 +102,20 @@ async fn drift(
             crate::dashboard::StorageError::NotFound(_) => StatusCode::NOT_FOUND,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         })
+}
+
+
+async fn timeline(
+    State(state): State<AppState>,
+    Path(repo): Path<String>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Vec<crate::dashboard::TimelinePoint>>, StatusCode> {
+    check_auth(&state, &headers)?;
+    state
+        .storage
+        .timeline(&repo)
+        .map(Json)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 async fn ingest(
