@@ -1,1 +1,62 @@
-; placeholder — rules populated in a later task
+; RSA key generation
+(call
+  function: (attribute) @fn
+  (#match? @fn "\\.generate_private_key$")
+  (#match? @fn "(^|\\.)rsa\\.")) @pqc.rsa.keygen
+
+(call
+  function: (attribute) @fn
+  arguments: (argument_list
+    (keyword_argument
+      name: (identifier) @k
+      value: (integer) @pqc_bits))
+  (#match? @fn "\\.generate_private_key$")
+  (#match? @fn "(^|\\.)rsa\\.")
+  (#eq? @k "key_size")) @pqc.rsa.keygen
+
+; ECDSA key generation
+(call
+  function: (attribute) @fn
+  (#match? @fn "\\.generate_private_key$")
+  (#match? @fn "(^|\\.)ec\\.")) @pqc.ecdsa.keygen
+
+(call
+  function: (attribute) @fn
+  arguments: (argument_list
+    (call
+      function: (attribute) @pqc_curve))
+  (#match? @fn "\\.generate_private_key$")
+  (#match? @fn "(^|\\.)ec\\.")
+  (#match? @pqc_curve "(^|\\.)SECP(256|384|521)R1$")) @pqc.ecdsa.keygen
+
+; DSA key generation
+(call
+  function: (attribute) @fn
+  (#match? @fn "\\.generate_private_key$")
+  (#match? @fn "(^|\\.)dsa\\.")) @pqc.dsa.keygen
+
+(call
+  function: (attribute) @fn
+  arguments: (argument_list
+    (keyword_argument
+      name: (identifier) @k
+      value: (integer) @pqc_bits))
+  (#match? @fn "\\.generate_private_key$")
+  (#match? @fn "(^|\\.)dsa\\.")
+  (#eq? @k "key_size")) @pqc.dsa.keygen
+
+; DH parameter and key generation
+(call
+  function: (attribute) @fn
+  (#match? @fn "\\.generate_(private_key|parameters)$")
+  (#match? @fn "(^|\\.)dh\\.")) @pqc.dh.keygen
+
+(call
+  function: (attribute) @fn
+  arguments: (argument_list
+    (keyword_argument
+      name: (identifier) @k
+      value: (integer) @pqc_bits))
+  (#match? @fn "\\.generate_(private_key|parameters)$")
+  (#match? @fn "(^|\\.)dh\\.")
+  (#eq? @k "key_size")) @pqc.dh.keygen
