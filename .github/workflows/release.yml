@@ -78,6 +78,7 @@ jobs:
           upload-release-assets: false
 
       - name: Attest build provenance
+        if: github.repository_visibility == 'public'
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: "pqc-guard-${{ matrix.target }}.tar.gz"
