@@ -1,0 +1,22 @@
+name: pqc-guard
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan for quantum-vulnerable cryptography
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Run pqc-guard
+        uses: ./
+        with:
+          path: .
+          baseline: .github/pqc-baseline.json
