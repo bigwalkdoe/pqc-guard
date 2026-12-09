@@ -147,6 +147,13 @@ async fn ingest(
     }
     check_auth(&state, &headers)?;
     let org = body.org.as_deref().unwrap_or("default");
+    // Tier enforcement: check repo count against tier limit.
+    let tier_str = state.storage.get_org_tier(org).unwrap_or_else(|_| "community".to_string());
+    let tier = crate::dashboard::billing::Tier::from_str(&tier_str);
+    let repos = state.storage.list_repos(Some(org)).unwrap_or_default();
+    if repos.len() >= tier.max_repos() && !repos.iter().any(|r| r.name == body.repo) {
+        return Err(StatusCode::FORBIDDEN);
+    }
     state
         .storage
         .insert_report(

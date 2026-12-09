@@ -18,6 +18,11 @@
 <body>
 <h1>pqc-guard dashboard</h1>
 <p class="muted">Org-wide post-quantum crypto drift. Ingest reports with <code>POST /api/reports</code>.</p>
+<div style="margin:1rem 0;">
+  <label>Tier: <span id="tier">community</span></label>
+  <button onclick="upgrade('team')" style="margin-left:1rem;">Upgrade to Team ($49/dev/mo)</button>
+  <button onclick="upgrade('enterprise')">Enterprise (contact sales)</button>
+</div>
 
 <div class="card">
   <h2>Repositories</h2>
@@ -40,6 +45,13 @@
 </div>
 
 <script>
+async function upgrade(tier) {
+  const org = document.getElementById('org').value || 'default';
+  const r = await fetch('/api/billing/checkout', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ org, tier, seats: 5, success_url: window.location.href, cancel_url: window.location.href }) });
+  if (!r.ok) { alert('Upgrade failed'); return; }
+  const d = await r.json();
+  window.location.href = d.checkout_url;
+}
 async function loadRepos() {
   const r = await fetch('/api/repos');
   const repos = await r.json();
