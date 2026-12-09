@@ -9,6 +9,7 @@ permissions:
   contents: write
   id-token: write
   attestations: write
+  actions: write
 
 jobs:
   test:
@@ -73,6 +74,8 @@ jobs:
           path: .
           format: spdx-json
           output-file: "pqc-guard-${{ matrix.target }}.spdx.json"
+          upload-artifact: false
+          upload-release-assets: false
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
