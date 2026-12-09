@@ -1,4 +1,4 @@
-# fly.toml app configuration file generated for pqc-guard on 2026-12-09T21:40:17Z
+# fly.toml app configuration file generated for pqc-guard on 2026-12-09T22:04:05Z
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
@@ -9,8 +9,8 @@ primary_region = 'ams'
 [build]
   dockerfile = 'Dockerfile'
 
-[build.args]
-  CARGO_NET_GIT_FETCH_WITH_CLI = "true"
+  [build.args]
+    CARGO_NET_GIT_FETCH_WITH_CLI = 'true'
 
 [env]
   PQC_DASHBOARD_PORT = '8080'
