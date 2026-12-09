@@ -26,15 +26,16 @@ pqc-guard scan . --format table
 
 **GitHub Action (composite, builds from source):**
 ```yaml
-- uses: bigwalkdoe/pqc-guard@v0.2.0
+- uses: bigwalkdoe/pqc-guard@v0.5.0
   with:
     path: .
     baseline: .github/pqc-baseline.json
 ```
 
 **Landing page:** https://bigwalkdoe.github.io/pqc-guard/
+**Dashboard (live):** https://pqc-guard.fly.dev
 **Repo:** https://github.com/bigwalkdoe/pqc-guard
-**Release:** https://github.com/bigwalkdoe/pqc-guard/releases/tag/v0.2.0
+**Release:** https://github.com/bigwalkdoe/pqc-guard/releases/tag/v0.5.0
 
 Open source (Apache 2.0 / MIT). No telemetry, no network calls, no sign-up. I'd love feedback on the rule coverage and the MCP recipes — especially if you've done a PQC migration and have war stories.
 
