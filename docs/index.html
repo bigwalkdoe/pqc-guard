@@ -3,36 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pqc-guard — Find the quantum-vulnerable crypto in your codebase</title>
-<meta name="description" content="Deterministic scanner for Go, Python, and Rust that pinpoints every RSA, ECC, and DH call site and maps it to its NIST FIPS 203/204 replacement.">
+<title>pqc-guard — Find and fix quantum-vulnerable cryptography before your next audit.</title>
+<meta name="description" content="pqc-guard scans multi-million-line codebases in milliseconds, generates audit-ready CycloneDX CBOMs, and gives your AI coding agents verified NIST FIPS 203/204 recipes.">
 <style>
-  :root { --bg:#0d1117; --fg:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --card:#161b22; --border:#30363d; }
+  :root { --bg:#0a0e14; --fg:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --card:#161b22; --border:#30363d; --green:#3fb950; --yellow:#d29922; --red:#f85149; }
   * { box-sizing: border-box; }
   body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; background:var(--bg); color:var(--fg); line-height:1.6; }
-  .container { max-width: 960px; margin: 0 auto; padding: 0 1.5rem; }
-  nav { padding: 1.5rem 0; border-bottom: 1px solid var(--border); }
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem; }
+  nav { padding: 1.25rem 0; border-bottom: 1px solid var(--border); position: sticky; top:0; background:rgba(10,14,20,.85); backdrop-filter: blur(8px); z-index:10; }
   nav .container { display:flex; justify-content:space-between; align-items:center; }
-  nav a { color:var(--fg); text-decoration:none; margin-left:1.5rem; }
-  nav a.brand { font-weight:700; font-size:1.25rem; color:var(--accent); }
-  hero, .hero { padding: 4rem 0; text-align:center; }
-  h1 { font-size: 2.6rem; line-height:1.2; margin: 0 0 1rem; }
-  h2 { font-size: 1.8rem; margin: 2.5rem 0 1rem; }
-  h3 { font-size: 1.2rem; margin: 1.5rem 0 0.5rem; }
+  nav a { color:var(--fg); text-decoration:none; margin-left:1.25rem; font-size:.9rem; }
+  nav a.brand { font-weight:700; font-size:1.15rem; color:var(--accent); }
+  .hero { padding: 5rem 0 3rem; text-align:center; }
+  .eyebrow { color:var(--accent); font-size:.8rem; letter-spacing:.12em; font-weight:600; margin-bottom:1rem; }
+  h1 { font-size: 2.9rem; line-height:1.15; margin: 0 0 1rem; }
+  h2 { font-size: 1.9rem; margin: 3rem 0 1rem; text-align:center; }
+  h3 { font-size: 1.15rem; margin: 1.25rem 0 .5rem; }
   p { color: var(--muted); }
-  .sub { font-size: 1.15rem; max-width: 720px; margin: 0 auto 2rem; }
-  .cta { display:inline-block; padding: 0.75rem 1.5rem; border-radius: 6px; text-decoration:none; font-weight:600; margin: 0.5rem; }
-  .cta.primary { background: var(--accent); color: #0d1117; }
-  .cta.secondary { border: 1px solid var(--border); color: var(--fg); }
-  .trust { color: var(--muted); font-size: 0.9rem; margin-top: 1.5rem; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; margin: 1rem 0; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
-  table { width:100%; border-collapse: collapse; margin: 1rem 0; }
-  th, td { border: 1px solid var(--border); padding: 0.6rem; text-align:left; font-size:0.9rem; }
+  .sub { font-size: 1.15rem; max-width: 760px; margin: 0 auto 2rem; }
+  .cta { display:inline-block; padding: .8rem 1.6rem; border-radius: 6px; text-decoration:none; font-weight:600; margin: .5rem; border:1px solid var(--border); }
+  .cta.primary { background: var(--accent); color: #0d1117; border-color: var(--accent); }
+  .cta.secondary { color: var(--fg); background: var(--card); }
+  .trust { color: var(--muted); font-size: .85rem; margin-top: 1.5rem; }
+  .trust span { margin: 0 .75rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+  .terminal { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .85rem; text-align:left; overflow-x:auto; margin: 2rem auto; max-width: 760px; }
+  .terminal .line { margin: .25rem 0; white-space: pre; }
+  .terminal .crit { color: var(--red); }
+  .terminal .mod { color: var(--yellow); }
+  .terminal .ok { color: var(--green); }
+  .terminal .info { color: var(--accent); }
+  .terminal .dim { color: var(--muted); }
+  section { padding: 3rem 0; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  @media (max-width: 720px) { .cols { grid-template-columns: 1fr; } h1 { font-size: 2rem; } }
+  .step { display: flex; gap: 1rem; align-items: flex-start; margin: 1.5rem 0; }
+  .step .num { background: var(--accent); color:#0d1117; width:2rem; height:2rem; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; flex-shrink:0; }
+  table { width:100%; border-collapse: collapse; margin: 1rem 0; font-size:.9rem; }
+  th, td { border: 1px solid var(--border); padding: .7rem; text-align:left; vertical-align:top; }
   th { background: var(--card); }
-  code { background: var(--card); padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.9rem; }
-  pre { background: var(--card); border:1px solid var(--border); border-radius:6px; padding:1rem; overflow-x:auto; }
-  footer { border-top: 1px solid var(--border); padding: 2rem 0; margin-top: 3rem; color: var(--muted); font-size: 0.85rem; text-align:center; }
-  .badge { display:inline-block; background: var(--card); border:1px solid var(--border); border-radius:4px; padding:0.2rem 0.6rem; font-size:0.8rem; margin:0.2rem; }
+  .cta-banner { text-align:center; padding: 4rem 0; background: linear-gradient(180deg, transparent, rgba(88,166,255,.05)); }
+  footer { border-top: 1px solid var(--border); padding: 2rem 0; margin-top: 2rem; color: var(--muted); font-size: .85rem; text-align:center; }
+  footer a { color: var(--accent); text-decoration:none; }
+  .badge { display:inline-block; background: var(--card); border:1px solid var(--border); border-radius:4px; padding:.15rem .5rem; font-size:.75rem; margin:.15rem; }
 </style>
 </head>
 <body>
@@ -40,9 +54,10 @@
   <div class="container">
     <a class="brand" href="#">pqc-guard</a>
     <div>
-      <a href="#developers">Developers</a>
-      <a href="#leaders">Security Leaders</a>
+      <a href="#problem">Why</a>
+      <a href="#roles">Roles</a>
       <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
       <a href="https://github.com/bigwalkdoe/pqc-guard">GitHub</a>
     </div>
   </div>
@@ -50,83 +65,119 @@
 
 <section class="hero">
   <div class="container">
-    <h1>Find the quantum-vulnerable crypto hiding in your codebase — before an auditor does.</h1>
-    <p class="sub">pqc-guard is a deterministic scanner for Go, Python, and Rust that pinpoints every RSA, ECC, and DH call site, maps it to its NIST FIPS 203/204 replacement, and emits a CycloneDX CBOM your security team can actually use.</p>
-    <a class="cta primary" href="https://github.com/bigwalkdoe/pqc-guard#install">cargo install pqc-guard</a>
-    <a class="cta secondary" href="mailto:demo@pqc-guard.dev">Book a 20-min walkthrough</a>
-    <p class="trust">Zero network calls. Zero telemetry. Runs entirely on your laptop or in your CI runner.</p>
+    <div class="eyebrow">OPEN-SOURCE RUST CLI &amp; MCP SERVER FOR POST-QUANTUM MIGRATION</div>
+    <h1>Find and fix quantum-vulnerable cryptography before your next audit.</h1>
+    <p class="sub">pqc-guard scans multi-million-line codebases in milliseconds, generates audit-ready CycloneDX CBOMs, and gives your AI coding agents verified NIST FIPS 203/204 recipes to refactor legacy RSA and ECC without breaking production.</p>
+    <a class="cta primary" href="https://github.com/bigwalkdoe/pqc-guard#install">brew install pqc-guard</a>
+    <a class="cta secondary" href="mailto:demo@pqc-guard.dev">Book an Enterprise Demo →</a>
+    <p class="trust"><span>Apache 2.0 Core</span> • <span>Zero-Telemetry Local Execution</span> • <span>NIST FIPS 203 / 204 / 205 Ready</span> • <span>DORA &amp; NIS2 Aligned</span></p>
+
+    <div class="terminal">
+      <div class="dim">$ pqc-guard scan ./payment-gateway --format summary</div>
+      <div class="dim">&nbsp;</div>
+      <div class="dim">Scanning 1,420 files in 68ms (Rust Tree-sitter Engine)...</div>
+      <div class="dim">&nbsp;</div>
+      <div class="crit">CRITICAL  src/auth/jwt.go:42         RSA-2048 Signature   → Migrate to ML-DSA-65 (FIPS 204)</div>
+      <div class="crit">CRITICAL  src/tls/handshake.rs:118   ECDH-P256 KeyEx      → Migrate to X25519MLKEM768 (Hybrid)</div>
+      <div class="mod">MODERATE  src/crypto/hash.py:19      SHA-1 Digest         → Upgrade to SHA-384 / SHA-3</div>
+      <div class="dim">&nbsp;</div>
+      <div class="ok">✔ CycloneDX CBOM exported to ./cbom.json</div>
+      <div class="info">ℹ Run `pqc-guard mcp` to auto-remediate in Cursor, Claude Code, or Copilot.</div>
+    </div>
   </div>
 </section>
 
-<section id="developers">
+<section id="problem">
   <div class="container">
-    <h2>For developers</h2>
-    <p>NIST deprecated RSA and ECDSA. Your auditor will ask. The migration to ML-KEM and ML-DSA is inevitable — the only question is whether you find the call sites now or during a fire drill.</p>
-    <div class="grid">
-      <div class="card"><h3>AST-accurate, not regex</h3><p>Tree-sitter queries catch real call sites, not comments or strings.</p></div>
-      <div class="card"><h3>Line-precise findings</h3><p>File, line range, exact snippet, and the NIST replacement primitive.</p></div>
-      <div class="card"><h3>Drop-in CI gate</h3><p><code>pqc-guard ci --baseline</code> blocks new RSA/ECC without breaking the build on legacy debt.</p></div>
-      <div class="card"><h3>IDE MCP server</h3><p>Run <code>pqc-guard mcp</code> in Cursor/Claude Code/Windsurf for inline FIPS playbooks.</p></div>
+    <h2>The Two-Sided Problem (Why Legacy Tools Fail)</h2>
+    <p style="text-align:center;max-width:760px;margin:0 auto 2rem;">Your security team has a compliance deadline. Your engineers have a backlog.</p>
+    <p style="text-align:center;max-width:760px;margin:0 auto 2rem;">Regulators under DORA, NIS2, and NIST are demanding complete Cryptographic Bills of Materials (CBOM) and clear post-quantum transition plans. Yet most engineering teams face two roadblocks:</p>
+    <div class="cols">
+      <div class="card">
+        <h3>1. Regex scanners drown teams in false positives</h3>
+        <p>Flagging every mention of "RSA" in comments and docs wastes weeks of triage.</p>
+      </div>
+      <div class="card">
+        <h3>2. Unconstrained AI agents hallucinate broken crypto</h3>
+        <p>Asking an LLM to "upgrade this file to post-quantum encryption" often introduces deprecated parameters or drops backward compatibility.</p>
+      </div>
     </div>
-    <pre>cargo install pqc-guard
-pqc-guard scan . --format table</pre>
-    <p><span class="badge">Free forever</span> <span class="badge">Apache 2.0 / MIT</span> <span class="badge">No sign-up</span></p>
+    <p style="text-align:center;margin-top:2rem;"><strong>pqc-guard pairs deterministic AST analysis with guardrailed AI remediation — turning a six-month security mandate into routine pull requests.</strong></p>
   </div>
 </section>
 
-<section id="leaders">
+<section id="roles">
   <div class="container">
-    <h2>For security leaders</h2>
-    <p>Your board is asking about post-quantum readiness. Your auditor will ask for evidence. You have neither. pqc-guard turns "we think we're fine" into a signed, timestamped, auditable record.</p>
-    <div class="grid">
-      <div class="card"><h3>Org-wide CBOM aggregation</h3><p>One dashboard across hundreds of repos with burn-down charts.</p></div>
-      <div class="card"><h3>Compliance export</h3><p>One-click packages for NIST, FedRAMP, DORA, NIS2 auditors.</p></div>
-      <div class="card"><h3>Runtime &amp; container scanning</h3><p>Beyond source: containers, TLS endpoints, lockfiles.</p></div>
-      <div class="card"><h3>Air-gapped &amp; self-hosted</h3><p>Runs in your VPC. Zero telemetry. Mandatory for defense and banking.</p></div>
+    <h2>Built for Both Sides of the Table</h2>
+    <div class="cols">
+      <div class="card">
+        <h3>For Developers &amp; Platform Engineers</h3>
+        <p>Ship quantum-safe PRs in minutes, not quarters.</p>
+        <ul>
+          <li><strong>Sub-Second Rust AST Engine</strong> — tree-sitter + parallel cores; scans massive monorepos in CI.</li>
+          <li><strong>Native MCP Server</strong> (<code>pqc-guard mcp</code>) — plug into Claude Code, Cursor, Windsurf; verified NIST-compliant templates.</li>
+          <li><strong>Zero-Config Single Binary</strong> — no venvs, no JVM bloat, no outbound data. Homebrew, Cargo, or GitHub Action in 10s.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>For CISOs &amp; DevSecOps Leads</h3>
+        <p>Continuous visibility and provable compliance across every repository.</p>
+        <ul>
+          <li><strong>Instant CycloneDX CBOMs</strong> — machine-readable crypto inventories across Go, Python, Rust, Java, C++.</li>
+          <li><strong>Stop Cryptographic Drift in CI</strong> — block PRs introducing new RSA/ECC while burning down legacy debt.</li>
+          <li><strong>Auditor-Ready Governance</strong> — org-wide remediation progress, internal KMS wrappers, DORA/NIS2/FedRAMP evidence.</li>
+        </ul>
+      </div>
     </div>
-    <p style="margin-top:1.5rem;"><a class="cta primary" href="mailto:demo@pqc-guard.dev">Book a 20-minute compliance walkthrough</a></p>
   </div>
 </section>
 
 <section id="how">
   <div class="container">
-    <h2>How it works</h2>
-    <div class="grid">
-      <div class="card"><h3>1. Scan</h3><p><code>pqc-guard scan .</code> walks your tree and emits findings with file, line, primitive, NIST replacement.</p></div>
-      <div class="card"><h3>2. Baseline</h3><p><code>pqc-guard scan . --format json -o baseline.json</code> captures current state. Commit it.</p></div>
-      <div class="card"><h3>3. Gate</h3><p><code>pqc-guard ci . --baseline baseline.json</code> fails only on new findings.</p></div>
-      <div class="card"><h3>4. Report</h3><p>Export CycloneDX 1.6 CBOM or SARIF 2.1 for SIEM/audit.</p></div>
+    <h2>How It Works</h2>
+    <div class="step">
+      <div class="num">1</div>
+      <div><h3>Discover — <code>pqc-guard scan</code></h3><p>Run one CLI command locally or in CI. pqc-guard parses Abstract Syntax Trees to pinpoint asymmetric key exchanges, signatures, and TLS configs — eliminating noise.</p></div>
+    </div>
+    <div class="step">
+      <div class="num">2</div>
+      <div><h3>Remediate — <code>pqc-guard mcp</code></h3><p>Connect to your AI coding assistant via MCP. Instead of guessing, the agent pulls verified hybrid and pure PQC migration patterns (ML-KEM, ML-DSA, SLH-DSA) tailored to your language and libraries.</p></div>
+    </div>
+    <div class="step">
+      <div class="num">3</div>
+      <div><h3>Enforce — <code>pqc-guard ci --baseline</code></h3><p>Lock in your baseline CBOM. Every subsequent PR is checked in GitHub Actions or GitLab CI so legacy cryptography never creeps back in.</p></div>
     </div>
   </div>
 </section>
 
-<section id="compare">
+<section id="pricing">
   <div class="container">
-    <h2>Feature comparison</h2>
+    <h2>Pricing &amp; Deployment (Open-Core Transparency)</h2>
     <table>
-      <thead><tr><th>Capability</th><th>Community (Free)</th><th>Team ($49/dev/mo)</th><th>Enterprise (Custom)</th></tr></thead>
+      <thead><tr><th>Tier</th><th>Community (Free Forever)</th><th>Team ($49 / active dev / mo)</th><th>Enterprise (Custom Annual)</th></tr></thead>
       <tbody>
-        <tr><td>Local AST scanner</td><td>✅</td><td>✅</td><td>✅</td></tr>
-        <tr><td>CycloneDX CBOM / SARIF</td><td>✅</td><td>✅</td><td>✅</td></tr>
-        <tr><td>Single-repo CI gate</td><td>✅</td><td>✅</td><td>✅</td></tr>
-        <tr><td>IDE MCP server</td><td>✅</td><td>✅</td><td>✅</td></tr>
-        <tr><td>Multi-repo dashboard (≤25)</td><td>—</td><td>✅</td><td>✅</td></tr>
-        <tr><td>PR remediation bot</td><td>—</td><td>✅</td><td>✅</td></tr>
-        <tr><td>Org-wide dashboard</td><td>—</td><td>—</td><td>✅</td></tr>
-        <tr><td>Container / binary scanning</td><td>—</td><td>—</td><td>✅</td></tr>
-        <tr><td>Compliance export (NIST/FedRAMP/DORA/NIS2)</td><td>—</td><td>—</td><td>✅</td></tr>
-        <tr><td>Air-gapped / self-hosted</td><td>—</td><td>—</td><td>✅</td></tr>
-        <tr><td>SSO/SAML, RBAC, SLA</td><td>—</td><td>—</td><td>✅</td></tr>
+        <tr><td><strong>Best For</strong></td><td>Individual devs &amp; open-source repos</td><td>Growing orgs (10–100 devs)</td><td>Regulated FinTech, HealthTech &amp; Defense</td></tr>
+        <tr><td><strong>Core Capabilities</strong></td><td>Unlimited local CLI AST scans<br>Local MCP server &amp; NIST playbooks<br>Single-repo CycloneDX CBOM</td><td>Everything in Community<br>CI/CD baseline drift gate<br>Automated weekly PQC PR bot<br>Multi-repo dashboard (≤25 repos)</td><td>Everything in Team<br>Container, binary &amp; dependency scanning<br>DORA / NIS2 / NIST audit packs<br>Air-gapped / VPC self-hosted</td></tr>
+        <tr><td><strong>CTA</strong></td><td><a class="cta secondary" href="https://github.com/bigwalkdoe/pqc-guard#install">Get Started Free</a></td><td><a class="cta secondary" href="mailto:demo@pqc-guard.dev">Start 14-Day Trial</a></td><td><a class="cta primary" href="mailto:demo@pqc-guard.dev">Contact Security Sales</a></td></tr>
       </tbody>
     </table>
+  </div>
+</section>
+
+<section class="cta-banner">
+  <div class="container">
+    <h2>Eliminate cryptographic blind spots today.</h2>
+    <p>Scan your first repository in under 60 seconds with our open-source CLI, or schedule a 20-minute architecture review for your organization.</p>
+    <a class="cta primary" href="https://github.com/bigwalkdoe/pqc-guard#install">Install Open-Source CLI</a>
+    <a class="cta secondary" href="mailto:demo@pqc-guard.dev">Schedule CISO Briefing</a>
   </div>
 </section>
 
 <footer>
   <div class="container">
     pqc-guard — Post-quantum crypto, found and fixed.<br>
-    <a href="https://github.com/bigwalkdoe/pqc-guard" style="color:var(--accent)">GitHub</a> ·
-    <a href="https://github.com/bigwalkdoe/pqc-guard#install" style="color:var(--accent)">Docs</a> ·
+    <a href="https://github.com/bigwalkdoe/pqc-guard">GitHub</a> ·
+    <a href="https://github.com/bigwalkdoe/pqc-guard#install">Docs</a> ·
     Apache 2.0 / MIT licensed. © 2026.
   </div>
 </footer>
