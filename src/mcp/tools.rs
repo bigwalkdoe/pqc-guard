@@ -39,15 +39,16 @@ pub fn scan_codebase_impl(req: &ScanRepoRequest) -> Result<String, String> {
         .as_deref()
         .unwrap_or("all")
         .to_ascii_lowercase();
+    if severity != "all" && severity != "critical" {
+        return Err(format!(
+            "invalid severity `{severity}`; expected `all` or `critical`"
+        ));
+    }
     let report = scan_directory(Path::new(&req.path)).map_err(|error| error.to_string())?;
-    let report = match severity.as_str() {
-        "all" => report,
-        "critical" => filter_critical(&report),
-        other => {
-            return Err(format!(
-                "invalid severity `{other}`; expected `all` or `critical`"
-            ));
-        }
+    let report = if severity == "critical" {
+        filter_critical(&report)
+    } else {
+        report
     };
     serde_json::to_string_pretty(&report).map_err(|error| error.to_string())
 }

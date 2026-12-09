@@ -14,7 +14,7 @@ pub enum Family {
 pub enum PlaybookError {
     #[error("unknown language `{0}`; expected go, python, or rust")]
     UnknownLanguage(String),
-    #[error("unknown primitive `{0}`")]
+    #[error("unknown primitive `{0}`; expected RSA, ECDSA, EdDSA, ECDH, DH, DSA, or TLS")]
     UnknownPrimitive(String),
     #[error("unknown mode `{0}`; expected hybrid or pure")]
     UnknownMode(String),
