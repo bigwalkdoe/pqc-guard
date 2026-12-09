@@ -93,7 +93,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: bigwalkdoe/pqc-guard@feat/weeks-1-2
+      - uses: bigwalkdoe/pqc-guard@main
         with:
           path: .
           baseline: .github/pqc-baseline.json
