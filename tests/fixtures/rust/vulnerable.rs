@@ -9,4 +9,7 @@ fn f(rng: &mut impl rand::RngCore) {
     let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);
     let _ = p256::SecretKey::random(rng);
     let _ = ed25519_dalek::SigningKey::generate(rng);
+    let _ = openssl::rsa::Rsa::generate(2048);
+    let _ = openssl::ec::EcKey::generate(openssl::nid::Nid::X9_62_PRIME256V1);
+    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);
 }

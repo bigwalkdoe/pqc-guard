@@ -308,8 +308,8 @@
       "recommended_crate_or_pkg": "sha2"
     },
     {
-      "id": "6d75d5a9-5d3a-5c76-ab5b-13aa6c904d17",
-      "fingerprint": "2bbb6894-b522-5853-89f5-cfc2f09e2d14",
+      "id": "bfa8925f-aad7-5e97-ae19-915e676cadac",
+      "fingerprint": "f0a138f5-c8bd-598c-ba19-a1a3bb08a726",
       "rule_id": "pqc-rsa-keygen",
       "file_path": "tests/fixtures/rust/vulnerable.rs",
       "line_start": 5,
@@ -319,13 +319,13 @@
       "bits": 2048,
       "curve": null,
       "risk": "critical",
-      "code_snippet": "    let _ = RsaPrivateKey::new(rng, 2048);\n    let _ = RsaPublicKey::encrypt(&RsaPublicKey::default(), rng, b\"x\", rsa::Pkcs1v15Encrypt);\n    let _ = ring::signature::RsaKeyPair::from_pkcs8(&[]);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::ECDH_P256, rng);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);\n    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n}",
+      "code_snippet": "    let _ = RsaPrivateKey::new(rng, 2048);\n    let _ = RsaPublicKey::encrypt(&RsaPublicKey::default(), rng, b\"x\", rsa::Pkcs1v15Encrypt);\n    let _ = ring::signature::RsaKeyPair::from_pkcs8(&[]);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::ECDH_P256, rng);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);\n    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n    let _ = openssl::rsa::Rsa::generate(2048);\n    let _ = openssl::ec::EcKey::generate(openssl::nid::Nid::X9_62_PRIME256V1);\n    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);",
       "nist_replacement": "ML-KEM-768 (FIPS 203) or ML-DSA-65 (FIPS 204) by use",
       "recommended_crate_or_pkg": "ml-kem + rustls with aws-lc-rs; ML-DSA via ml-dsa"
     },
     {
-      "id": "dee5bb85-3f76-53b3-b415-2c2395d156fb",
-      "fingerprint": "f3b6118a-befc-5179-994d-b63223619b7a",
+      "id": "e8c07a2e-87d6-54ad-a968-42ede95f7f7d",
+      "fingerprint": "07bcfeaf-f0e3-5d56-a829-8d64e83e7e79",
       "rule_id": "pqc-rsa-encrypt",
       "file_path": "tests/fixtures/rust/vulnerable.rs",
       "line_start": 6,
@@ -335,13 +335,13 @@
       "bits": null,
       "curve": null,
       "risk": "critical",
-      "code_snippet": "    let _ = RsaPublicKey::encrypt(&RsaPublicKey::default(), rng, b\"x\", rsa::Pkcs1v15Encrypt);\n    let _ = ring::signature::RsaKeyPair::from_pkcs8(&[]);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::ECDH_P256, rng);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);\n    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n}",
+      "code_snippet": "    let _ = RsaPublicKey::encrypt(&RsaPublicKey::default(), rng, b\"x\", rsa::Pkcs1v15Encrypt);\n    let _ = ring::signature::RsaKeyPair::from_pkcs8(&[]);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::ECDH_P256, rng);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);\n    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n    let _ = openssl::rsa::Rsa::generate(2048);\n    let _ = openssl::ec::EcKey::generate(openssl::nid::Nid::X9_62_PRIME256V1);\n    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);\n}",
       "nist_replacement": "ML-KEM-768 (FIPS 203)",
       "recommended_crate_or_pkg": "ml-kem + rustls with aws-lc-rs"
     },
     {
-      "id": "9bcd5dd5-1e3a-55a9-8a2d-498d6cbc644d",
-      "fingerprint": "b2f9fc26-73a5-5bb7-a287-de1c714087cf",
+      "id": "72b1d5b9-4246-5709-b92b-368f2d7ad1cc",
+      "fingerprint": "63919e9e-8baf-5717-a7cb-9b570a1d5d66",
       "rule_id": "pqc-rsa-sign",
       "file_path": "tests/fixtures/rust/vulnerable.rs",
       "line_start": 7,
@@ -351,13 +351,13 @@
       "bits": null,
       "curve": null,
       "risk": "critical",
-      "code_snippet": "    let _ = ring::signature::RsaKeyPair::from_pkcs8(&[]);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::ECDH_P256, rng);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);\n    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n}",
+      "code_snippet": "    let _ = ring::signature::RsaKeyPair::from_pkcs8(&[]);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::ECDH_P256, rng);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);\n    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n    let _ = openssl::rsa::Rsa::generate(2048);\n    let _ = openssl::ec::EcKey::generate(openssl::nid::Nid::X9_62_PRIME256V1);\n    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);\n}",
       "nist_replacement": "ML-DSA-65 (FIPS 204)",
       "recommended_crate_or_pkg": "ml-dsa"
     },
     {
-      "id": "05e1d87c-b267-5003-9a69-73e7986cd1b0",
-      "fingerprint": "dabe4e7d-d264-5677-af90-f44b29c25874",
+      "id": "79c162dd-a17c-5580-a5af-289b2a0127ab",
+      "fingerprint": "bf0068b3-3fc0-5efb-a6bf-1fb19bafe0e8",
       "rule_id": "pqc-ecdh-exchange",
       "file_path": "tests/fixtures/rust/vulnerable.rs",
       "line_start": 8,
@@ -367,13 +367,13 @@
       "bits": null,
       "curve": "P-256",
       "risk": "critical",
-      "code_snippet": "    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::ECDH_P256, rng);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);\n    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n}",
+      "code_snippet": "    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::ECDH_P256, rng);\n    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);\n    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n    let _ = openssl::rsa::Rsa::generate(2048);\n    let _ = openssl::ec::EcKey::generate(openssl::nid::Nid::X9_62_PRIME256V1);\n    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);\n}",
       "nist_replacement": "ML-KEM-768 (FIPS 203)",
       "recommended_crate_or_pkg": "ml-kem + rustls with aws-lc-rs"
     },
     {
-      "id": "ffda28e8-b36d-5030-87cc-df9e77c61994",
-      "fingerprint": "6ae9a7ef-123b-5408-814c-a6f4ae3e3f2c",
+      "id": "bfacfaac-f745-5c44-88eb-013c383887ea",
+      "fingerprint": "b90c63c6-8573-592c-b5f0-14571ffd8ea6",
       "rule_id": "pqc-ecdh-exchange",
       "file_path": "tests/fixtures/rust/vulnerable.rs",
       "line_start": 9,
@@ -383,13 +383,13 @@
       "bits": null,
       "curve": "X25519",
       "risk": "critical",
-      "code_snippet": "    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);\n    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n}",
+      "code_snippet": "    let _ = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::X25519, rng);\n    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n    let _ = openssl::rsa::Rsa::generate(2048);\n    let _ = openssl::ec::EcKey::generate(openssl::nid::Nid::X9_62_PRIME256V1);\n    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);\n}",
       "nist_replacement": "ML-KEM-768 (FIPS 203)",
       "recommended_crate_or_pkg": "ml-kem + rustls with aws-lc-rs"
     },
     {
-      "id": "3697fd17-52f3-577d-935e-75b49f9530ac",
-      "fingerprint": "e3477219-6da9-5456-93a4-98ad5765f7c8",
+      "id": "3ee4fb62-be2a-5b35-aa5f-032eaae863e5",
+      "fingerprint": "4aa931e5-ee52-5b68-ba5d-32657f0ce2ea",
       "rule_id": "pqc-ecdsa-keygen",
       "file_path": "tests/fixtures/rust/vulnerable.rs",
       "line_start": 10,
@@ -399,13 +399,13 @@
       "bits": null,
       "curve": "P-256",
       "risk": "critical",
-      "code_snippet": "    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n}",
+      "code_snippet": "    let _ = p256::SecretKey::random(rng);\n    let _ = ed25519_dalek::SigningKey::generate(rng);\n    let _ = openssl::rsa::Rsa::generate(2048);\n    let _ = openssl::ec::EcKey::generate(openssl::nid::Nid::X9_62_PRIME256V1);\n    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);\n}",
       "nist_replacement": "ML-DSA-65 (FIPS 204)",
       "recommended_crate_or_pkg": "ml-dsa"
     },
     {
-      "id": "e5ab785d-99f7-5217-b840-4ed048877321",
-      "fingerprint": "6349f40d-6397-5dcb-a790-bb16d140f835",
+      "id": "c5038196-f0c6-536f-bead-959ded34bc87",
+      "fingerprint": "ee154b6b-6296-597d-a7f5-600d5fa3594d",
       "rule_id": "pqc-eddsa-keygen",
       "file_path": "tests/fixtures/rust/vulnerable.rs",
       "line_start": 11,
@@ -415,20 +415,68 @@
       "bits": null,
       "curve": null,
       "risk": "critical",
-      "code_snippet": "    let _ = ed25519_dalek::SigningKey::generate(rng);\n}",
+      "code_snippet": "    let _ = ed25519_dalek::SigningKey::generate(rng);\n    let _ = openssl::rsa::Rsa::generate(2048);\n    let _ = openssl::ec::EcKey::generate(openssl::nid::Nid::X9_62_PRIME256V1);\n    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);\n}",
+      "nist_replacement": "ML-DSA-65 (FIPS 204)",
+      "recommended_crate_or_pkg": "ml-dsa"
+    },
+    {
+      "id": "0f04e5f3-12de-571c-abd7-6e012d22eabf",
+      "fingerprint": "52c9f757-5cca-5a2d-8189-6fb18f4fc297",
+      "rule_id": "pqc-rsa-keygen",
+      "file_path": "tests/fixtures/rust/vulnerable.rs",
+      "line_start": 12,
+      "line_end": 12,
+      "language": "rust",
+      "primitive": "RSA-2048",
+      "bits": 2048,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "    let _ = openssl::rsa::Rsa::generate(2048);\n    let _ = openssl::ec::EcKey::generate(openssl::nid::Nid::X9_62_PRIME256V1);\n    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);\n}",
+      "nist_replacement": "ML-KEM-768 (FIPS 203) or ML-DSA-65 (FIPS 204) by use",
+      "recommended_crate_or_pkg": "ml-kem + rustls with aws-lc-rs; ML-DSA via ml-dsa"
+    },
+    {
+      "id": "ba704c04-12e9-598f-867a-ce8a133fb354",
+      "fingerprint": "e7e629c5-abb9-5bb3-8d1a-05e037afa2cc",
+      "rule_id": "pqc-ecdsa-keygen",
+      "file_path": "tests/fixtures/rust/vulnerable.rs",
+      "line_start": 13,
+      "line_end": 13,
+      "language": "rust",
+      "primitive": "ECDSA",
+      "bits": null,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "    let _ = openssl::ec::EcKey::generate(openssl::nid::Nid::X9_62_PRIME256V1);\n    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);\n}",
+      "nist_replacement": "ML-DSA-65 (FIPS 204)",
+      "recommended_crate_or_pkg": "ml-dsa"
+    },
+    {
+      "id": "9363790c-a50a-51f2-87e9-0065d3d3c412",
+      "fingerprint": "372db9c8-5021-5782-98fc-3a276b59bf85",
+      "rule_id": "pqc-ecdsa-keygen",
+      "file_path": "tests/fixtures/rust/vulnerable.rs",
+      "line_start": 14,
+      "line_end": 14,
+      "language": "rust",
+      "primitive": "ECDSA",
+      "bits": null,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "    let _ = ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, rng);\n}",
       "nist_replacement": "ML-DSA-65 (FIPS 204)",
       "recommended_crate_or_pkg": "ml-dsa"
     }
   ],
   "warnings": [],
   "counts": {
-    "total": 26,
-    "critical": 21,
+    "total": 29,
+    "critical": 24,
     "moderate": 5,
     "by_language": {
       "go": 11,
       "python": 7,
-      "rust": 8
+      "rust": 11
     }
   }
 }

@@ -19,6 +19,9 @@ fn finds_each_rust_primitive_once() {
             ("pqc-ecdh-exchange", "ECDH-X25519"),
             ("pqc-ecdsa-keygen", "ECDSA-P-256"),
             ("pqc-eddsa-keygen", "EdDSA"),
+            ("pqc-rsa-keygen", "RSA-2048"),
+            ("pqc-ecdsa-keygen", "ECDSA"),
+            ("pqc-ecdsa-keygen", "ECDSA"),
         ]
     );
 }

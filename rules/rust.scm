@@ -41,6 +41,23 @@
   function: (scoped_identifier) @fn
   (#match? @fn "ed25519_dalek::SigningKey::generate$")) @pqc.eddsa.keygen
 
+; RSA key generation (openssl crate)
+(call_expression
+  function: (scoped_identifier) @fn
+  arguments: (arguments
+    (integer_literal) @pqc_bits)
+  (#match? @fn "(^|::)Rsa::generate$")) @pqc.rsa.keygen
+
+; ECDSA key generation (openssl crate)
+(call_expression
+  function: (scoped_identifier) @fn
+  (#match? @fn "(^|::)EcKey::generate$")) @pqc.ecdsa.keygen
+
+; ECDSA key generation (ring)
+(call_expression
+  function: (scoped_identifier) @fn
+  (#match? @fn "(^|::)EcdsaKeyPair::generate_pkcs8$")) @pqc.ecdsa.keygen
+
 ; SHA-1
 (call_expression
   function: (scoped_identifier) @fn
