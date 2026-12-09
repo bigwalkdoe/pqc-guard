@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pqc-guard — Find and fix quantum-vulnerable cryptography before your next audit.</title>
+<title>pqc-guard: Find and fix quantum-vulnerable cryptography before your next audit.</title>
 <meta name="description" content="pqc-guard scans multi-million-line codebases in milliseconds, generates audit-ready CycloneDX CBOMs, and gives your AI coding agents verified NIST FIPS 203/204 recipes.">
 <style>
   :root { --bg:#0a0e14; --fg:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --card:#161b22; --border:#30363d; --green:#3fb950; --yellow:#d29922; --red:#f85149; }
@@ -102,7 +102,7 @@
         <p>Asking an LLM to "upgrade this file to post-quantum encryption" often introduces deprecated parameters or drops backward compatibility.</p>
       </div>
     </div>
-    <p style="text-align:center;margin-top:2rem;"><strong>pqc-guard pairs deterministic AST analysis with guardrailed AI remediation — turning a six-month security mandate into routine pull requests.</strong></p>
+    <p style="text-align:center;margin-top:2rem;"><strong>pqc-guard pairs deterministic AST analysis with guardrailed AI remediation: turning a six-month security mandate into routine pull requests.</strong></p>
   </div>
 </section>
 
@@ -114,18 +114,18 @@
         <h3>For Developers &amp; Platform Engineers</h3>
         <p>Ship quantum-safe PRs in minutes, not quarters.</p>
         <ul>
-          <li><strong>Sub-Second Rust AST Engine</strong> — tree-sitter + parallel cores; scans massive monorepos in CI.</li>
-          <li><strong>Native MCP Server</strong> (<code>pqc-guard mcp</code>) — plug into Claude Code, Cursor, Windsurf; verified NIST-compliant templates.</li>
-          <li><strong>Zero-Config Single Binary</strong> — no venvs, no JVM bloat, no outbound data. Homebrew, Cargo, or GitHub Action in 10s.</li>
+          <li><strong>Sub-Second Rust AST Engine</strong>: tree-sitter + parallel cores; scans massive monorepos in CI.</li>
+          <li><strong>Native MCP Server</strong> (<code>pqc-guard mcp</code>): plug into Claude Code, Cursor, Windsurf; verified NIST-compliant templates.</li>
+          <li><strong>Zero-Config Single Binary</strong>: no venvs, no JVM bloat, no outbound data. Homebrew, Cargo, or GitHub Action in 10s.</li>
         </ul>
       </div>
       <div class="card">
         <h3>For CISOs &amp; DevSecOps Leads</h3>
         <p>Continuous visibility and provable compliance across every repository.</p>
         <ul>
-          <li><strong>Instant CycloneDX CBOMs</strong> — machine-readable crypto inventories across Go, Python, Rust, Java, C++.</li>
-          <li><strong>Stop Cryptographic Drift in CI</strong> — block PRs introducing new RSA/ECC while burning down legacy debt.</li>
-          <li><strong>Auditor-Ready Governance</strong> — org-wide remediation progress, internal KMS wrappers, DORA/NIS2/FedRAMP evidence.</li>
+          <li><strong>Instant CycloneDX CBOMs</strong>: machine-readable crypto inventories across Go, Python, Rust, Java, C++.</li>
+          <li><strong>Stop Cryptographic Drift in CI</strong>: block PRs introducing new RSA/ECC while burning down legacy debt.</li>
+          <li><strong>Auditor-Ready Governance</strong>: org-wide remediation progress, internal KMS wrappers, DORA/NIS2/FedRAMP evidence.</li>
         </ul>
       </div>
     </div>
@@ -137,15 +137,15 @@
     <h2>How It Works</h2>
     <div class="step">
       <div class="num">1</div>
-      <div><h3>Discover — <code>pqc-guard scan</code></h3><p>Run one CLI command locally or in CI. pqc-guard parses Abstract Syntax Trees to pinpoint asymmetric key exchanges, signatures, and TLS configs — eliminating noise.</p></div>
+      <div><h3>Discover: <code>pqc-guard scan</code></h3><p>Run one CLI command locally or in CI. pqc-guard parses Abstract Syntax Trees to pinpoint asymmetric key exchanges, signatures, and TLS configs: eliminating noise.</p></div>
     </div>
     <div class="step">
       <div class="num">2</div>
-      <div><h3>Remediate — <code>pqc-guard mcp</code></h3><p>Connect to your AI coding assistant via MCP. Instead of guessing, the agent pulls verified hybrid and pure PQC migration patterns (ML-KEM, ML-DSA, SLH-DSA) tailored to your language and libraries.</p></div>
+      <div><h3>Remediate: <code>pqc-guard mcp</code></h3><p>Connect to your AI coding assistant via MCP. Instead of guessing, the agent pulls verified hybrid and pure PQC migration patterns (ML-KEM, ML-DSA, SLH-DSA) tailored to your language and libraries.</p></div>
     </div>
     <div class="step">
       <div class="num">3</div>
-      <div><h3>Enforce — <code>pqc-guard ci --baseline</code></h3><p>Lock in your baseline CBOM. Every subsequent PR is checked in GitHub Actions or GitLab CI so legacy cryptography never creeps back in.</p></div>
+      <div><h3>Enforce: <code>pqc-guard ci --baseline</code></h3><p>Lock in your baseline CBOM. Every subsequent PR is checked in GitHub Actions or GitLab CI so legacy cryptography never creeps back in.</p></div>
     </div>
   </div>
 </section>
@@ -164,6 +164,19 @@
   </div>
 </section>
 
+<section id="contracts">
+  <div class="container">
+    <h2>Enterprise Contracts &amp; Compliance</h2>
+    <p style="text-align:center;max-width:760px;margin:0 auto 2rem;">Built for procurement, legal, and audit teams. Every engagement ships with contractual guarantees and auditor-ready evidence.</p>
+    <div class="grid">
+      <div class="card"><h3>Master Service Agreement</h3><p>Standard MSA with SLA, data processing addendum, and security exhibit. Custom terms available for regulated industries.</p></div>
+      <div class="card"><h3>Compliance Evidence Pack</h3><p>One-click export: CycloneDX CBOM, SARIF, remediation timeline, and signed audit trail for NIST, FedRAMP, DORA, NIS2.</p></div>
+      <div class="card"><h3>Air-Gapped Deployment</h3><p>Runs entirely inside your VPC. Zero external telemetry. Mandatory for defense and banking buyers.</p></div>
+      <div class="card"><h3>SSO / SAML / RBAC</h3><p>Enterprise access controls with role-based permissions and audit logging.</p></div>
+    </div>
+  </div>
+</section>
+
 <section class="cta-banner">
   <div class="container">
     <h2>Eliminate cryptographic blind spots today.</h2>
@@ -175,7 +188,7 @@
 
 <footer>
   <div class="container">
-    pqc-guard — Post-quantum crypto, found and fixed.<br>
+    pqc-guard: Post-quantum crypto, found and fixed.<br>
     <a href="https://github.com/bigwalkdoe/pqc-guard">GitHub</a> ·
     <a href="https://github.com/bigwalkdoe/pqc-guard#install">Docs</a> ·
     Apache 2.0 / MIT licensed. © 2026.
