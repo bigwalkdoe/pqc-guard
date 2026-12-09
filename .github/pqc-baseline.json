@@ -1,8 +1,40 @@
 {
   "root": ".",
-  "files_scanned": 52,
+  "files_scanned": 56,
   "files_skipped": 0,
   "findings": [
+    {
+      "id": "af794694-4353-538e-83c2-3df0e2b9d7d9",
+      "fingerprint": "df8c0ded-321f-588b-a4c8-5f41704a670e",
+      "rule_id": "pqc-dep-classical",
+      "file_path": "Cargo.lock",
+      "line_start": 1,
+      "line_end": 1,
+      "language": "deps",
+      "primitive": "DEP-ring",
+      "bits": null,
+      "curve": null,
+      "risk": "moderate",
+      "code_snippet": "ring",
+      "nist_replacement": "Review transitive dependency for PQC readiness",
+      "recommended_crate_or_pkg": "ring"
+    },
+    {
+      "id": "fda53b73-0f44-514f-90b1-f66e07c87e90",
+      "fingerprint": "3bcab252-2dbf-52e8-874d-e1ebea79b806",
+      "rule_id": "pqc-dep-classical",
+      "file_path": "Cargo.lock",
+      "line_start": 1,
+      "line_end": 1,
+      "language": "deps",
+      "primitive": "DEP-rustls",
+      "bits": null,
+      "curve": null,
+      "risk": "moderate",
+      "code_snippet": "rustls",
+      "nist_replacement": "Review transitive dependency for PQC readiness",
+      "recommended_crate_or_pkg": "rustls"
+    },
     {
       "id": "c34b155e-7dfb-5b4e-a34d-ed78fe1345ed",
       "fingerprint": "5e08d4d8-ffc7-593e-9311-4ca9e1d537b3",
@@ -582,11 +614,12 @@
   ],
   "warnings": [],
   "counts": {
-    "total": 36,
+    "total": 38,
     "critical": 30,
-    "moderate": 6,
+    "moderate": 8,
     "by_language": {
       "cert": 3,
+      "deps": 2,
       "go": 11,
       "python": 10,
       "rust": 12
