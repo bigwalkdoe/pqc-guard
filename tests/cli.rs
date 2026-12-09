@@ -1,7 +1,15 @@
+use std::path::PathBuf;
 use std::process::Command;
 
 fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_pqc-guard"))
+}
+
+fn temp_dir(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("pqc-guard-{label}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
 }
 
 #[test]
@@ -71,4 +79,54 @@ fn missing_path_exits_two_and_writes_stderr_only() {
     assert_eq!(out.status.code(), Some(2));
     assert!(out.stdout.is_empty());
     assert!(!out.stderr.is_empty());
+}
+
+#[test]
+fn verify_fails_while_baseline_findings_remain() {
+    let dir = temp_dir("verify-remaining");
+    let baseline = dir.join("baseline.json");
+    let scan = bin()
+        .args(["scan", "tests/fixtures/go", "--format", "json", "--output"])
+        .arg(&baseline)
+        .output()
+        .unwrap();
+    assert!(scan.status.success());
+
+    let out = bin()
+        .args(["verify", "tests/fixtures/go", "--baseline"])
+        .arg(&baseline)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("Remaining:"), "{stdout}");
+    assert!(stdout.contains("REMAINING"), "{stdout}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn verify_passes_when_baseline_is_gone_and_ignores_new_findings() {
+    let dir = temp_dir("verify-clean");
+    let clean = dir.join("clean");
+    std::fs::create_dir_all(&clean).unwrap();
+    let baseline = dir.join("baseline.json");
+    let scan = bin()
+        .args(["scan"])
+        .arg(&clean)
+        .args(["--format", "json", "--output"])
+        .arg(&baseline)
+        .output()
+        .unwrap();
+    assert!(scan.status.success());
+
+    let out = bin()
+        .args(["verify", "tests/fixtures/go", "--baseline"])
+        .arg(&baseline)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("Remaining: 0"), "{stdout}");
+    assert!(stdout.contains("New:"), "{stdout}");
+    std::fs::remove_dir_all(dir).unwrap();
 }

@@ -5,8 +5,10 @@ use std::process::ExitCode;
 use anyhow::Result;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+use pqc_guard::baseline::{Comparison, compare, load_baseline};
 use pqc_guard::cbom::cyclonedx::{timestamp_now, to_cbom};
 use pqc_guard::cbom::sarif::to_sarif;
+use pqc_guard::scanner::rules::CryptoFinding;
 use pqc_guard::scanner::{ScanReport, filter_critical, scan_directory};
 
 #[derive(Debug, Parser)]
@@ -24,6 +26,8 @@ struct Cli {
 enum Commands {
     /// Scan a repository for quantum-vulnerable cryptography.
     Scan(ScanArgs),
+    /// Prove that findings in a saved baseline are gone.
+    Verify(CompareArgs),
     /// Run the MCP remediation server over stdio.
     Mcp,
 }
@@ -49,6 +53,17 @@ struct ScanArgs {
     /// Exit non-zero when findings match this threshold.
     #[arg(long, value_enum, default_value_t = FailOn::Never)]
     fail_on: FailOn,
+}
+
+#[derive(Debug, Args)]
+struct CompareArgs {
+    /// Directory to scan.
+    #[arg(default_value = ".")]
+    path: PathBuf,
+
+    /// Baseline scan report produced by `scan --format json`.
+    #[arg(long)]
+    baseline: PathBuf,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -86,6 +101,7 @@ fn run() -> Result<ExitCode> {
     let cli = Cli::parse();
     match cli.command {
         Commands::Scan(args) => run_scan(args),
+        Commands::Verify(args) => run_verify(args),
         Commands::Mcp => {
             tokio::runtime::Runtime::new()?.block_on(pqc_guard::mcp::run_mcp())?;
             Ok(ExitCode::SUCCESS)
@@ -124,6 +140,43 @@ fn run_scan(args: ScanArgs) -> Result<ExitCode> {
     } else {
         ExitCode::SUCCESS
     })
+}
+
+fn run_verify(args: CompareArgs) -> Result<ExitCode> {
+    let baseline = load_baseline(&args.baseline)?;
+    let report = scan_directory(&args.path)?;
+    let comparison = compare(&report, &baseline);
+
+    print_counts(&baseline, &comparison);
+    for finding in &comparison.remaining {
+        print_finding("REMAINING", finding);
+    }
+    for finding in &comparison.new {
+        print_finding("NEW", finding);
+    }
+
+    Ok(if comparison.remaining.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
+}
+
+fn print_counts(baseline: &ScanReport, comparison: &Comparison) {
+    println!("Baseline: {} findings", baseline.findings.len());
+    println!("Resolved: {}", comparison.resolved.len());
+    println!("Remaining: {}", comparison.remaining.len());
+    println!("New: {}", comparison.new.len());
+}
+
+fn print_finding(label: &str, finding: &CryptoFinding) {
+    println!(
+        "{label} {}:{} {} {}",
+        finding.file_path,
+        finding.line_start,
+        finding.risk.as_str(),
+        finding.primitive
+    );
 }
 
 fn render_table(report: &ScanReport) -> String {
