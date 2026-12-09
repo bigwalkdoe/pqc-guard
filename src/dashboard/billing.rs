@@ -86,7 +86,8 @@ pub async fn create_checkout(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    let stripe_key = std::env::var("STRIPE_SECRET_KEY").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let stripe_key =
+        std::env::var("STRIPE_SECRET_KEY").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let seats = req.seats.unwrap_or(1);
 
     // Call Stripe REST API to create checkout session
@@ -115,8 +116,14 @@ pub async fn create_checkout(
     }
 
     let body: serde_json::Value = resp.json().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
-    let url = body["url"].as_str().ok_or(StatusCode::BAD_GATEWAY)?.to_string();
-    let id = body["id"].as_str().ok_or(StatusCode::BAD_GATEWAY)?.to_string();
+    let url = body["url"]
+        .as_str()
+        .ok_or(StatusCode::BAD_GATEWAY)?
+        .to_string();
+    let id = body["id"]
+        .as_str()
+        .ok_or(StatusCode::BAD_GATEWAY)?
+        .to_string();
 
     Ok(Json(CheckoutResponse {
         checkout_url: url,
@@ -146,10 +153,7 @@ pub struct StripeWebhookData {
 }
 
 /// Handle Stripe webhook events.
-pub async fn handle_webhook(
-    State(state): State<AppState>,
-    body: String,
-) -> StatusCode {
+pub async fn handle_webhook(State(state): State<AppState>, body: String) -> StatusCode {
     let event: StripeWebhook = match serde_json::from_str(&body) {
         Ok(e) => e,
         Err(_) => return StatusCode::BAD_REQUEST,
@@ -179,7 +183,10 @@ pub async fn get_tier(
     State(state): State<AppState>,
     axum::extract::Path(org): axum::extract::Path<String>,
 ) -> Json<serde_json::Value> {
-    let tier = state.storage.get_org_tier(&org).unwrap_or_else(|_| "community".to_string());
+    let tier = state
+        .storage
+        .get_org_tier(&org)
+        .unwrap_or_else(|_| "community".to_string());
     Json(serde_json::json!({ "org": org, "tier": tier }))
 }
 

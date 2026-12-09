@@ -104,7 +104,10 @@ impl Storage {
             "INSERT OR IGNORE INTO orgs(name, created_at) VALUES ('default', ?1)",
             params![chrono::Utc::now().to_rfc3339()],
         )?;
-        let _ = conn.execute("ALTER TABLE orgs ADD COLUMN tier TEXT NOT NULL DEFAULT 'community'", []);
+        let _ = conn.execute(
+            "ALTER TABLE orgs ADD COLUMN tier TEXT NOT NULL DEFAULT 'community'",
+            [],
+        );
         Ok(())
     }
 
