@@ -14,6 +14,7 @@ pub enum Language {
     Python,
     Rust,
     Java,
+    Cpp,
 }
 
 impl Language {
@@ -23,6 +24,7 @@ impl Language {
             "py" => Some(Language::Python),
             "rs" => Some(Language::Rust),
             "java" => Some(Language::Java),
+            "cpp" | "cc" | "cxx" | "hpp" | "h" => Some(Language::Cpp),
             _ => None,
         }
     }
@@ -33,6 +35,7 @@ impl Language {
             Language::Python => "python",
             Language::Rust => "rust",
             Language::Java => "java",
+            Language::Cpp => "cpp",
         }
     }
 
@@ -42,6 +45,7 @@ impl Language {
             Language::Python => tree_sitter_python::LANGUAGE.into(),
             Language::Rust => tree_sitter_rust::LANGUAGE.into(),
             Language::Java => tree_sitter_java::LANGUAGE.into(),
+            Language::Cpp => tree_sitter_cpp::LANGUAGE.into(),
         }
     }
 }
@@ -55,6 +59,7 @@ struct QuerySet {
     python: Query,
     rust: Query,
     java: Query,
+    cpp: Query,
 }
 
 impl QuerySet {
@@ -64,6 +69,7 @@ impl QuerySet {
             Language::Python => &self.python,
             Language::Rust => &self.rust,
             Language::Java => &self.java,
+            Language::Cpp => &self.cpp,
         }
     }
 }
@@ -79,6 +85,7 @@ static QUERIES: LazyLock<QuerySet> = LazyLock::new(|| QuerySet {
     python: compile(Language::Python, include_str!("../../rules/python.scm")),
     rust: compile(Language::Rust, include_str!("../../rules/rust.scm")),
     java: compile(Language::Java, include_str!("../../rules/java.scm")),
+    cpp: compile(Language::Cpp, include_str!("../../rules/cpp.scm")),
 });
 
 pub fn scan_source(
