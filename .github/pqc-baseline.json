@@ -1,6 +1,6 @@
 {
   "root": ".",
-  "files_scanned": 56,
+  "files_scanned": 60,
   "files_skipped": 0,
   "findings": [
     {
@@ -82,6 +82,38 @@
       "code_snippet": "",
       "nist_replacement": "ML-KEM-768 (FIPS 203) or ML-DSA-65 (FIPS 204) by use",
       "recommended_crate_or_pkg": "openssl / rustls / cryptography"
+    },
+    {
+      "id": "5e32c08a-76db-5f89-b637-c16697a48e85",
+      "fingerprint": "eb8bae04-8a56-5791-a0ff-0e368726c5ff",
+      "rule_id": "pqc-rsa-keygen",
+      "file_path": "tests/fixtures/cpp/vulnerable.cpp",
+      "line_start": 5,
+      "line_end": 5,
+      "language": "cpp",
+      "primitive": "RSA-2048",
+      "bits": 2048,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "    RSA *rsa = RSA_generate_key(2048, RSA_F4, NULL, NULL);\n    SHA1_Init(NULL);\n    return 0;\n}",
+      "nist_replacement": "ML-KEM-768 (FIPS 203) or ML-DSA-65 (FIPS 204) by use",
+      "recommended_crate_or_pkg": "liboqs / OpenSSL 3.5 (ML-KEM)"
+    },
+    {
+      "id": "e341101d-3f2f-5bd2-a735-1bf2c6c338c5",
+      "fingerprint": "215236b2-b963-5d6a-b60d-df7f258ff297",
+      "rule_id": "pqc-sha1",
+      "file_path": "tests/fixtures/cpp/vulnerable.cpp",
+      "line_start": 6,
+      "line_end": 6,
+      "language": "cpp",
+      "primitive": "SHA-1",
+      "bits": null,
+      "curve": null,
+      "risk": "moderate",
+      "code_snippet": "    SHA1_Init(NULL);\n    return 0;\n}",
+      "nist_replacement": "SHA-384 or SHA-512 (FIPS 180-4)",
+      "recommended_crate_or_pkg": "OpenSSL EVP (SHA-384/512)"
     },
     {
       "id": "c91df0d1-bdd4-5b08-bb13-4f1062972cc5",
@@ -258,6 +290,70 @@
       "code_snippet": "\ted25519.GenerateKey(rand.Reader)\n}",
       "nist_replacement": "ML-DSA-65 (FIPS 204)",
       "recommended_crate_or_pkg": "github.com/cloudflare/circl/sign/mldsa/mldsa65"
+    },
+    {
+      "id": "687757a3-13c9-5614-b2fd-157f62a0d107",
+      "fingerprint": "6e37c634-2b84-5aa0-964f-f2d5be169025",
+      "rule_id": "pqc-rsa-keygen",
+      "file_path": "tests/fixtures/java/vulnerable.java",
+      "line_start": 5,
+      "line_end": 5,
+      "language": "java",
+      "primitive": "RSA",
+      "bits": null,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "        KeyPairGenerator rsa = KeyPairGenerator.getInstance(\"RSA\");\n        rsa.initialize(2048);\n        KeyPairGenerator ec = KeyPairGenerator.getInstance(\"EC\");\n        Cipher c = Cipher.getInstance(\"RSA/ECB/PKCS1Padding\");\n        MessageDigest md = MessageDigest.getInstance(\"SHA-1\");\n    }\n}",
+      "nist_replacement": "ML-KEM-768 (FIPS 203) or ML-DSA-65 (FIPS 204) by use",
+      "recommended_crate_or_pkg": "BouncyCastle / JDK 21+ (JEP 496 ML-KEM)"
+    },
+    {
+      "id": "5b6db676-8910-548c-b007-79460ecad323",
+      "fingerprint": "44c2d11e-0327-5071-8ccf-d56198baca6c",
+      "rule_id": "pqc-ecdsa-keygen",
+      "file_path": "tests/fixtures/java/vulnerable.java",
+      "line_start": 7,
+      "line_end": 7,
+      "language": "java",
+      "primitive": "ECDSA-EC",
+      "bits": null,
+      "curve": "EC",
+      "risk": "critical",
+      "code_snippet": "        KeyPairGenerator ec = KeyPairGenerator.getInstance(\"EC\");\n        Cipher c = Cipher.getInstance(\"RSA/ECB/PKCS1Padding\");\n        MessageDigest md = MessageDigest.getInstance(\"SHA-1\");\n    }\n}",
+      "nist_replacement": "ML-DSA-65 (FIPS 204)",
+      "recommended_crate_or_pkg": "BouncyCastle"
+    },
+    {
+      "id": "6102d89d-bda8-5541-9eb2-fd9c2ee87dda",
+      "fingerprint": "3ee747b1-98b2-50e2-a39c-153b85571d4b",
+      "rule_id": "pqc-rsa-encrypt",
+      "file_path": "tests/fixtures/java/vulnerable.java",
+      "line_start": 8,
+      "line_end": 8,
+      "language": "java",
+      "primitive": "RSA",
+      "bits": null,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "        Cipher c = Cipher.getInstance(\"RSA/ECB/PKCS1Padding\");\n        MessageDigest md = MessageDigest.getInstance(\"SHA-1\");\n    }\n}",
+      "nist_replacement": "ML-KEM-768 (FIPS 203)",
+      "recommended_crate_or_pkg": "JDK 21+ (JEP 496)"
+    },
+    {
+      "id": "39efae12-6e4e-5057-bfbc-72fd7ac90860",
+      "fingerprint": "80c3cee1-8a0f-56f5-ac51-5921f60162f8",
+      "rule_id": "pqc-sha1",
+      "file_path": "tests/fixtures/java/vulnerable.java",
+      "line_start": 9,
+      "line_end": 9,
+      "language": "java",
+      "primitive": "SHA-1",
+      "bits": null,
+      "curve": null,
+      "risk": "moderate",
+      "code_snippet": "        MessageDigest md = MessageDigest.getInstance(\"SHA-1\");\n    }\n}",
+      "nist_replacement": "SHA-384 or SHA-512 (FIPS 180-4)",
+      "recommended_crate_or_pkg": "java.security.MessageDigest (SHA-384/512)"
     },
     {
       "id": "a03cd400-66ad-5113-ab44-560186fe3127",
@@ -614,13 +710,15 @@
   ],
   "warnings": [],
   "counts": {
-    "total": 38,
-    "critical": 30,
-    "moderate": 8,
+    "total": 44,
+    "critical": 34,
+    "moderate": 10,
     "by_language": {
       "cert": 3,
+      "cpp": 2,
       "deps": 2,
       "go": 11,
+      "java": 4,
       "python": 10,
       "rust": 12
     }
