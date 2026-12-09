@@ -12,7 +12,7 @@ pub enum Family {
 
 #[derive(Debug, Error)]
 pub enum PlaybookError {
-    #[error("unknown language `{0}`; expected go, python, or rust")]
+    #[error("unknown language `{0}`; expected go, python, rust, java, or cpp")]
     UnknownLanguage(String),
     #[error("unknown primitive `{0}`; expected RSA, ECDSA, EdDSA, ECDH, DH, DSA, or TLS")]
     UnknownPrimitive(String),
@@ -99,6 +99,8 @@ fn language_heading(language: &str) -> Result<&'static str, PlaybookError> {
         "go" => Ok("Go"),
         "python" => Ok("Python"),
         "rust" => Ok("Rust"),
+        "java" => Ok("Java"),
+        "cpp" => Ok("C++"),
         _ => Err(PlaybookError::UnknownLanguage(language.to_string())),
     }
 }

@@ -2,7 +2,7 @@ use pqc_guard::playbook::{Family, families_for, lookup};
 
 #[test]
 fn every_language_family_and_mode_resolves_to_code() {
-    for lang in ["go", "python", "rust"] {
+    for lang in ["go", "python", "rust", "java", "cpp"] {
         for (primitive, modes) in [("ECDH", ["hybrid", "pure"]), ("ECDSA", ["hybrid", "pure"])] {
             for mode in modes {
                 let text = lookup(lang, primitive, mode).unwrap();
@@ -24,7 +24,7 @@ fn rsa_returns_both_recipes_and_tls_notes_signatures() {
 
 #[test]
 fn unknown_inputs_are_errors_not_prose() {
-    assert!(lookup("java", "RSA", "hybrid").is_err());
+    assert!(lookup("cobol", "RSA", "hybrid").is_err());
     assert!(lookup("go", "AES", "hybrid").is_err());
     assert!(lookup("go", "RSA", "sideways").is_err());
 }
@@ -61,7 +61,7 @@ fn parameterized_primitives_route_to_their_family() {
 
 #[test]
 fn errors_name_the_valid_values() {
-    let language = lookup("java", "RSA", "hybrid").unwrap_err().to_string();
+    let language = lookup("cobol", "RSA", "hybrid").unwrap_err().to_string();
     assert!(
         language.contains("go") && language.contains("python") && language.contains("rust"),
         "{language}"

@@ -24,7 +24,7 @@ pub struct ScanRepoRequest {
 /// Request for the `get_pqc_remediation_recipe` tool.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct GetRemediationRecipeRequest {
-    /// Source language: `go`, `python`, or `rust`.
+    /// Source language: `go`, `python`, `rust`, `java`, or `cpp`.
     pub language: String,
     /// Detected primitive, for example `RSA`, `ECDSA`, or `TLS`.
     pub primitive: String,

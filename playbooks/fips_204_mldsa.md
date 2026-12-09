@@ -172,3 +172,43 @@ fn sign_and_verify(message: &[u8]) -> bool {
 ```
 
 The crate has not been independently audited; review that status before production use, and evaluate SLH-DSA (FIPS 205) if you need hash-based signatures.
+
+## Java
+
+### Java signatures (hybrid)
+
+BouncyCastle provides ML-DSA. Use hybrid (classical + PQ) during transition.
+
+```java
+import org.bouncycastle.pqc.jcajce.provider.BouncyCastlePQCProvider;
+Security.addProvider(new BouncyCastlePQCProvider());
+KeyPairGenerator kpg = KeyPairGenerator.getInstance("ML-DSA", "BCPQC");
+```
+
+### Java signatures (pure)
+
+```java
+KeyPairGenerator kpg = KeyPairGenerator.getInstance("ML-DSA", "BCPQC");
+kpg.initialize(new MLDSAParameterSpec(MLDSAParameterSpec.ml_dsa_65));
+```
+
+## C++
+
+### C++ signatures (hybrid)
+
+Use `liboqs` for ML-DSA and combine with ECDSA during transition.
+
+```cpp
+#include <oqs/oqs.h>
+OQS_SIG *sig = OQS_SIG_new(OQS_SIG_alg_ml_dsa_65);
+OQS_SIG_keypair(sig, public_key, secret_key);
+OQS_SIG_sign(sig, signature, &sig_len, message, msg_len, secret_key);
+OQS_SIG_verify(sig, message, msg_len, signature, sig_len, public_key);
+```
+
+### C++ signatures (pure)
+
+```cpp
+OQS_SIG *sig = OQS_SIG_new(OQS_SIG_alg_ml_dsa_65);
+OQS_SIG_keypair(sig, public_key, secret_key);
+```

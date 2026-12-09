@@ -185,3 +185,50 @@ fn pure_exchange() {
     assert_eq!(shared_key, recovered_key);
 }
 ```
+
+## Java
+
+### Java key exchange (hybrid)
+
+JDK 21+ (JEP 496) ships `ML-KEM` in `javax.crypto`. Use the hybrid `X25519MLKEM768` group when available, otherwise fall back to `X25519`.
+
+```java
+import javax.crypto.KEM;
+import javax.crypto.SecretKey;
+
+KEM kem = KEM.getInstance("ML-KEM-768");
+KEM.Encapsulator enc = kem.newEncapsulator(publicKey);
+KEM.Encapsulated encapsulated = enc.encapsulate();
+SecretKey shared = encapsulated.key();
+```
+
+### Java key exchange (pure)
+
+```java
+KEM kem = KEM.getInstance("ML-KEM-768");
+KEM.Decapsulator dec = kem.newDecapsulator(privateKey);
+SecretKey shared = dec.decapsulate(encapsulated);
+```
+
+## C++
+
+### C++ key exchange (hybrid)
+
+Use `liboqs` for ML-KEM and combine with X25519 via OpenSSL EVP.
+
+```cpp
+#include <oqs/oqs.h>
+OQS_KEM *kem = OQS_KEM_new(OQS_KEM_alg_ml_kem_768);
+OQS_KEM_keypair(kem, public_key, secret_key);
+OQS_KEM_encaps(kem, ciphertext, shared_secret, public_key);
+OQS_KEM_decaps(kem, shared_secret, ciphertext, secret_key);
+```
+
+### C++ key exchange (pure)
+
+Use ML-KEM-768 alone when both peers are post-quantum; keep the TLS hybrid group for transport.
+
+```cpp
+OQS_KEM *kem = OQS_KEM_new(OQS_KEM_alg_ml_kem_768);
+OQS_KEM_keypair(kem, public_key, secret_key);
+```

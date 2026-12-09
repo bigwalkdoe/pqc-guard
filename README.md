@@ -77,7 +77,7 @@ Communicates over stdio (JSON-RPC). Example client config:
 | Tool | Purpose | Key Arguments |
 | :--- | :--- | :--- |
 | `scan_codebase` | Scans a directory and returns the JSON report | `path`, `severity` (optional) |
-| `get_pqc_remediation_recipe` | Returns a language-specific migration recipe with code | `language` (`go`/`python`/`rust`), `primitive`, `mode` (`hybrid`/`pure`) |
+| `get_pqc_remediation_recipe` | Returns a language-specific migration recipe with code | `language` (`go`/`python`/`rust`/`java`/`cpp`), `primitive`, `mode` (`hybrid`/`pure`) |
 
 The recipes are embedded from `playbooks/fips_203_mlkem.md` and `playbooks/fips_204_mldsa.md`.
 
