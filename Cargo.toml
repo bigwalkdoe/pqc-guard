@@ -27,6 +27,8 @@ serde_json = "1.0"
 uuid = { version = "1.11", features = ["v5"] }
 chrono = { version = "0.4", features = ["serde"] }
 
+reqwest = { version = "0.13", features = ["blocking", "json"] }
+
 x509-parser = "0.16"
 
 axum = { version = "0.7", optional = true }

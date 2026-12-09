@@ -225,6 +225,17 @@ curl -X POST http://localhost:8080/api/reports \
 
 The UI at `/` lists repos with latest counts; `/api/repos/:repo/drift` compares the last two reports. Set `--token` (or `PQC_DASHBOARD_TOKEN`) to require `Authorization: Bearer <token>`.
 
+Ingest from the CLI instead of hand-crafting curl:
+
+```bash
+pqc-guard dashboard ingest \
+  --url http://localhost:8080 \
+  --repo my-repo \
+  --commit $(git rev-parse HEAD) \
+  --branch main \
+  .
+```
+
 ## Development
 
 ```bash

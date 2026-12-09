@@ -32,6 +32,8 @@ enum Commands {
     Ci(CompareArgs),
     /// Run the MCP remediation server over stdio.
     Mcp,
+    /// Interact with a pqc-guard dashboard instance.
+    Dashboard(DashboardArgs),
 }
 
 #[derive(Debug, Args)]
@@ -66,6 +68,49 @@ struct CompareArgs {
     /// Baseline scan report produced by `scan --format json`.
     #[arg(long)]
     baseline: PathBuf,
+}
+
+#[derive(Debug, Args)]
+struct DashboardArgs {
+    #[command(subcommand)]
+    command: DashboardCommands,
+}
+
+#[derive(Debug, Subcommand)]
+enum DashboardCommands {
+    /// Ingest a scan report into a dashboard.
+    Ingest(IngestArgs),
+}
+
+#[derive(Debug, Args)]
+struct IngestArgs {
+    /// Dashboard base URL.
+    #[arg(long)]
+    url: String,
+
+    /// Repository name.
+    #[arg(long)]
+    repo: String,
+
+    /// Commit SHA.
+    #[arg(long)]
+    commit: String,
+
+    /// Branch name.
+    #[arg(long)]
+    branch: Option<String>,
+
+    /// Path to a JSON scan report (from `scan --format json`). If omitted, scans `path`.
+    #[arg(long)]
+    report: Option<PathBuf>,
+
+    /// Directory to scan when --report is omitted.
+    #[arg(default_value = ".")]
+    path: PathBuf,
+
+    /// API token (or set PQC_DASHBOARD_TOKEN).
+    #[arg(long, env = "PQC_DASHBOARD_TOKEN")]
+    token: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -109,6 +154,9 @@ fn run() -> Result<ExitCode> {
             tokio::runtime::Runtime::new()?.block_on(pqc_guard::mcp::run_mcp())?;
             Ok(ExitCode::SUCCESS)
         }
+        Commands::Dashboard(args) => match args.command {
+            DashboardCommands::Ingest(a) => run_ingest(a),
+        },
     }
 }
 
@@ -233,4 +281,37 @@ fn render_table(report: &ScanReport) -> String {
         report.counts.total, report.counts.critical, report.counts.moderate
     ));
     output
+}
+
+fn run_ingest(args: IngestArgs) -> Result<ExitCode> {
+    let report: ScanReport = if let Some(path) = &args.report {
+        let text = fs::read_to_string(path)?;
+        serde_json::from_str(&text)?
+    } else {
+        scan_directory(&args.path)?
+    };
+
+    let body = serde_json::json!({
+        "repo": args.repo,
+        "commit": args.commit,
+        "branch": args.branch,
+        "report": report,
+    });
+
+    let url = format!("{}/api/reports", args.url.trim_end_matches('/'));
+    let client = reqwest::blocking::Client::new();
+    let mut req = client.post(&url).json(&body);
+    if let Some(token) = &args.token {
+        req = req.bearer_auth(token);
+    }
+    let resp = req.send()?;
+    if !resp.status().is_success() {
+        anyhow::bail!(
+            "ingest failed: {} {}",
+            resp.status(),
+            resp.text().unwrap_or_default()
+        );
+    }
+    println!("ingested: {}", resp.status());
+    Ok(ExitCode::SUCCESS)
 }
