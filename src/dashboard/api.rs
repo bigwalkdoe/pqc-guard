@@ -16,6 +16,7 @@ use crate::scanner::ScanReport;
 pub struct AppState {
     pub storage: Arc<Storage>,
     pub token: Option<String>,
+    pub webhook_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -104,7 +105,6 @@ async fn drift(
         })
 }
 
-
 async fn timeline(
     State(state): State<AppState>,
     Path(repo): Path<String>,
@@ -132,6 +132,22 @@ async fn ingest(
             body.branch.as_deref(),
             &body.report,
         )
-        .map(|_| StatusCode::CREATED)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if let Some(url) = &state.webhook_url {
+        if let Ok(drift) = state.storage.drift(&body.repo, None, None) {
+            if drift.new > 0 {
+                let payload = serde_json::json!({
+                    "repo": body.repo,
+                    "commit": body.commit,
+                    "new_findings": drift.new,
+                    "details": drift.new_findings,
+                });
+                let _ = reqwest::blocking::Client::new()
+                    .post(url)
+                    .json(&payload)
+                    .send();
+            }
+        }
+    }
+    Ok(StatusCode::CREATED)
 }

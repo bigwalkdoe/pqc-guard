@@ -16,6 +16,8 @@ struct Cli {
     db: String,
     #[arg(long, env = "PQC_DASHBOARD_TOKEN")]
     token: Option<String>,
+    #[arg(long, env = "PQC_DASHBOARD_WEBHOOK")]
+    webhook_url: Option<String>,
 }
 
 #[tokio::main]
@@ -25,6 +27,7 @@ async fn main() {
     let state = AppState {
         storage: std::sync::Arc::new(storage),
         token: cli.token,
+        webhook_url: cli.webhook_url,
     };
     let app = dashboard::api::router(state);
     let addr: SocketAddr = cli.bind.parse().expect("invalid bind address");
