@@ -1,6 +1,6 @@
 {
   "root": ".",
-  "files_scanned": 41,
+  "files_scanned": 48,
   "files_skipped": 0,
   "findings": [
     {
@@ -356,6 +356,22 @@
       "recommended_crate_or_pkg": "sha2"
     },
     {
+      "id": "2739027e-d733-5be1-8ff0-9419d3d03643",
+      "fingerprint": "8d4d7477-05d8-5642-9791-b9d16c4d6fcf",
+      "rule_id": "pqc-tls-classical",
+      "file_path": "tests/fixtures/rust/tls.rs",
+      "line_start": 4,
+      "line_end": 4,
+      "language": "rust",
+      "primitive": "TLS",
+      "bits": null,
+      "curve": null,
+      "risk": "moderate",
+      "code_snippet": "    let _ = ClientConfig::builder();\n}",
+      "nist_replacement": "X25519MLKEM768 (FIPS 203 hybrid)",
+      "recommended_crate_or_pkg": "rustls with aws-lc-rs"
+    },
+    {
       "id": "bfa8925f-aad7-5e97-ae19-915e676cadac",
       "fingerprint": "f0a138f5-c8bd-598c-ba19-a1a3bb08a726",
       "rule_id": "pqc-rsa-keygen",
@@ -518,13 +534,13 @@
   ],
   "warnings": [],
   "counts": {
-    "total": 32,
+    "total": 33,
     "critical": 27,
-    "moderate": 5,
+    "moderate": 6,
     "by_language": {
       "go": 11,
       "python": 10,
-      "rust": 11
+      "rust": 12
     }
   }
 }

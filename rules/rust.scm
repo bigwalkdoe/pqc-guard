@@ -58,6 +58,22 @@
   function: (scoped_identifier) @fn
   (#match? @fn "(^|::)EcdsaKeyPair::generate_pkcs8$")) @pqc.ecdsa.keygen
 
+; TLS config builder (rustls)
+(call_expression
+  function: (scoped_identifier
+    path: (identifier) @type
+    name: (identifier) @method)
+  (#any-of? @type "ClientConfig" "ServerConfig")
+  (#eq? @method "builder")) @pqc.tls.classical
+
+(call_expression
+  function: (scoped_identifier
+    path: (scoped_identifier
+      name: (identifier) @type)
+    name: (identifier) @method)
+  (#any-of? @type "ClientConfig" "ServerConfig")
+  (#eq? @method "builder")) @pqc.tls.classical
+
 ; SHA-1
 (call_expression
   function: (scoped_identifier) @fn

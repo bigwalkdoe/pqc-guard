@@ -31,3 +31,9 @@ fn rust_sha1_is_moderate() {
     let ids = scan(Language::Rust, "tests/fixtures/rust/sha1.rs");
     assert!(ids.contains(&"pqc-sha1".to_string()));
 }
+
+#[test]
+fn rust_tls_classical_and_sha1_are_moderate() {
+    let ids = scan(Language::Rust, "tests/fixtures/rust/tls.rs");
+    assert!(ids.contains(&"pqc-tls-classical".to_string()));
+}
