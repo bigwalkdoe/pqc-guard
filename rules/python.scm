@@ -72,6 +72,29 @@
   (#match? @fn "\\.generate$")
   (#match? @fn "(^|\\.)ed25519\\.")) @pqc.eddsa.keygen
 
+; ECDH / X25519 key generation
+(call
+  function: (attribute) @fn
+  (#match? @fn "\\.generate$")
+  (#match? @fn "(^|\\.)x25519\\.")) @pqc.ecdh.keygen
+
+; ECDH / X25519 key exchange
+(call
+  function: (attribute) @fn
+  arguments: (argument_list
+    (call
+      function: (attribute) @_algo))
+  (#match? @fn "\\.exchange$")
+  (#match? @_algo "(^|\\.)ECDH$")) @pqc.ecdh.exchange
+
+(call
+  function: (attribute) @fn
+  arguments: (argument_list
+    (call
+      function: (attribute) @_algo))
+  (#match? @fn "\\.exchange$")
+  (#match? @_algo "(^|\\.)X25519$")) @pqc.ecdh.exchange
+
 ; SHA-1
 (call
   function: (attribute) @fn

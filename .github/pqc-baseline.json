@@ -212,8 +212,8 @@
       "recommended_crate_or_pkg": "ssl + OpenSSL 3.5"
     },
     {
-      "id": "f4c2c4b4-9dd2-5299-bdf4-d0862fa5bd0c",
-      "fingerprint": "414b79bf-b498-5fef-b51f-d31d739ebe65",
+      "id": "61125cb1-01cb-51e9-af69-6cd235003191",
+      "fingerprint": "428a88b2-f54a-56b2-9f84-46ce480c5704",
       "rule_id": "pqc-rsa-keygen",
       "file_path": "tests/fixtures/python/vulnerable.py",
       "line_start": 3,
@@ -223,13 +223,13 @@
       "bits": 2048,
       "curve": null,
       "risk": "critical",
-      "code_snippet": "rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)\nec_key = ec.generate_private_key(ec.SECP256R1())\ndsa_key = dsa.generate_private_key(key_size=2048)\ndh_params = dh.generate_parameters(generator=2, key_size=2048)\ned_key = ed25519.Ed25519PrivateKey.generate()",
+      "code_snippet": "rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)\nec_key = ec.generate_private_key(ec.SECP256R1())\ndsa_key = dsa.generate_private_key(key_size=2048)\ndh_params = dh.generate_parameters(generator=2, key_size=2048)\ned_key = ed25519.Ed25519PrivateKey.generate()\nx25519_key = x25519.X25519PrivateKey.generate()\nshared_p256 = ec_key.exchange(ec.ECDH(), peer_public_key)\nshared_x = x25519_key.exchange(x25519.X25519(), peer_public_key)",
       "nist_replacement": "ML-KEM-768 (FIPS 203) or ML-DSA-65 (FIPS 204) by use",
       "recommended_crate_or_pkg": "cryptography (OpenSSL backend); ML-DSA via cryptography"
     },
     {
-      "id": "e11e3464-33f4-5f7e-b492-e13f639feeb6",
-      "fingerprint": "0cf6da34-79f2-5b54-92f7-c0ec5a734b7b",
+      "id": "1e75a4de-07d9-5a0d-911b-96fba1857a0e",
+      "fingerprint": "a7bb39b6-d408-5aee-8127-069b3c827534",
       "rule_id": "pqc-ecdsa-keygen",
       "file_path": "tests/fixtures/python/vulnerable.py",
       "line_start": 4,
@@ -239,13 +239,13 @@
       "bits": null,
       "curve": "P-256",
       "risk": "critical",
-      "code_snippet": "ec_key = ec.generate_private_key(ec.SECP256R1())\ndsa_key = dsa.generate_private_key(key_size=2048)\ndh_params = dh.generate_parameters(generator=2, key_size=2048)\ned_key = ed25519.Ed25519PrivateKey.generate()",
+      "code_snippet": "ec_key = ec.generate_private_key(ec.SECP256R1())\ndsa_key = dsa.generate_private_key(key_size=2048)\ndh_params = dh.generate_parameters(generator=2, key_size=2048)\ned_key = ed25519.Ed25519PrivateKey.generate()\nx25519_key = x25519.X25519PrivateKey.generate()\nshared_p256 = ec_key.exchange(ec.ECDH(), peer_public_key)\nshared_x = x25519_key.exchange(x25519.X25519(), peer_public_key)",
       "nist_replacement": "ML-DSA-65 (FIPS 204)",
       "recommended_crate_or_pkg": "cryptography"
     },
     {
-      "id": "bed60a3d-c96b-5b93-88f4-e19a30e69fa5",
-      "fingerprint": "fb9f65cb-eef2-51e3-8977-730c7bc62ee9",
+      "id": "090caf86-6a61-5c4c-b247-05baeb1f31db",
+      "fingerprint": "9c1a6168-a9a6-5c50-8a72-231ddf8b3615",
       "rule_id": "pqc-dsa-keygen",
       "file_path": "tests/fixtures/python/vulnerable.py",
       "line_start": 5,
@@ -255,13 +255,13 @@
       "bits": 2048,
       "curve": null,
       "risk": "critical",
-      "code_snippet": "dsa_key = dsa.generate_private_key(key_size=2048)\ndh_params = dh.generate_parameters(generator=2, key_size=2048)\ned_key = ed25519.Ed25519PrivateKey.generate()",
+      "code_snippet": "dsa_key = dsa.generate_private_key(key_size=2048)\ndh_params = dh.generate_parameters(generator=2, key_size=2048)\ned_key = ed25519.Ed25519PrivateKey.generate()\nx25519_key = x25519.X25519PrivateKey.generate()\nshared_p256 = ec_key.exchange(ec.ECDH(), peer_public_key)\nshared_x = x25519_key.exchange(x25519.X25519(), peer_public_key)",
       "nist_replacement": "ML-DSA-65 (FIPS 204)",
       "recommended_crate_or_pkg": "cryptography"
     },
     {
-      "id": "d73abc08-6471-53f1-adeb-a468fa5e554f",
-      "fingerprint": "4f0f4c6e-3684-5a97-b802-b89f303ed386",
+      "id": "13a13b4e-29fe-5f5d-bcc9-edcba7a1d1cc",
+      "fingerprint": "3f49c701-e86c-5cc2-841a-d502bbe97a79",
       "rule_id": "pqc-dh-keygen",
       "file_path": "tests/fixtures/python/vulnerable.py",
       "line_start": 6,
@@ -271,13 +271,13 @@
       "bits": 2048,
       "curve": null,
       "risk": "critical",
-      "code_snippet": "dh_params = dh.generate_parameters(generator=2, key_size=2048)\ned_key = ed25519.Ed25519PrivateKey.generate()",
+      "code_snippet": "dh_params = dh.generate_parameters(generator=2, key_size=2048)\ned_key = ed25519.Ed25519PrivateKey.generate()\nx25519_key = x25519.X25519PrivateKey.generate()\nshared_p256 = ec_key.exchange(ec.ECDH(), peer_public_key)\nshared_x = x25519_key.exchange(x25519.X25519(), peer_public_key)",
       "nist_replacement": "ML-KEM-768 (FIPS 203)",
       "recommended_crate_or_pkg": "cryptography (OpenSSL backend)"
     },
     {
-      "id": "4fd81912-42f3-5336-a2d8-a3c316c14f9a",
-      "fingerprint": "f4426fe0-6bf1-520a-abd9-308dc949a45d",
+      "id": "5e6fd233-0bd2-506c-88e3-d791c4c9d8fd",
+      "fingerprint": "06ae788a-830d-587c-b31e-53bf53530ac7",
       "rule_id": "pqc-eddsa-keygen",
       "file_path": "tests/fixtures/python/vulnerable.py",
       "line_start": 7,
@@ -287,9 +287,57 @@
       "bits": null,
       "curve": null,
       "risk": "critical",
-      "code_snippet": "ed_key = ed25519.Ed25519PrivateKey.generate()",
+      "code_snippet": "ed_key = ed25519.Ed25519PrivateKey.generate()\nx25519_key = x25519.X25519PrivateKey.generate()\nshared_p256 = ec_key.exchange(ec.ECDH(), peer_public_key)\nshared_x = x25519_key.exchange(x25519.X25519(), peer_public_key)",
       "nist_replacement": "ML-DSA-65 (FIPS 204)",
       "recommended_crate_or_pkg": "cryptography"
+    },
+    {
+      "id": "bc6b0829-015d-519b-82f5-322f6cdc445f",
+      "fingerprint": "dbb2ff9c-d6ff-5ed2-8f01-716c5d9ca45d",
+      "rule_id": "pqc-ecdh-keygen",
+      "file_path": "tests/fixtures/python/vulnerable.py",
+      "line_start": 8,
+      "line_end": 8,
+      "language": "python",
+      "primitive": "ECDH",
+      "bits": null,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "x25519_key = x25519.X25519PrivateKey.generate()\nshared_p256 = ec_key.exchange(ec.ECDH(), peer_public_key)\nshared_x = x25519_key.exchange(x25519.X25519(), peer_public_key)",
+      "nist_replacement": "ML-KEM-768 (FIPS 203)",
+      "recommended_crate_or_pkg": "cryptography (OpenSSL backend)"
+    },
+    {
+      "id": "e6526aef-37ff-5dd7-b0a1-3a624931315d",
+      "fingerprint": "03546fb8-2bc5-501e-ade9-40f9fddc4e13",
+      "rule_id": "pqc-ecdh-exchange",
+      "file_path": "tests/fixtures/python/vulnerable.py",
+      "line_start": 9,
+      "line_end": 9,
+      "language": "python",
+      "primitive": "ECDH",
+      "bits": null,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "shared_p256 = ec_key.exchange(ec.ECDH(), peer_public_key)\nshared_x = x25519_key.exchange(x25519.X25519(), peer_public_key)",
+      "nist_replacement": "ML-KEM-768 (FIPS 203)",
+      "recommended_crate_or_pkg": "cryptography (OpenSSL backend)"
+    },
+    {
+      "id": "e17df45f-61c1-5f08-8a95-4ef432de97da",
+      "fingerprint": "aa828011-55d6-551b-a29d-10c8a1fd23e1",
+      "rule_id": "pqc-ecdh-exchange",
+      "file_path": "tests/fixtures/python/vulnerable.py",
+      "line_start": 10,
+      "line_end": 10,
+      "language": "python",
+      "primitive": "ECDH",
+      "bits": null,
+      "curve": null,
+      "risk": "critical",
+      "code_snippet": "shared_x = x25519_key.exchange(x25519.X25519(), peer_public_key)",
+      "nist_replacement": "ML-KEM-768 (FIPS 203)",
+      "recommended_crate_or_pkg": "cryptography (OpenSSL backend)"
     },
     {
       "id": "7a09f8e9-c10a-5f6e-afe9-4ffd9c723e7f",
@@ -470,12 +518,12 @@
   ],
   "warnings": [],
   "counts": {
-    "total": 29,
-    "critical": 24,
+    "total": 32,
+    "critical": 27,
     "moderate": 5,
     "by_language": {
       "go": 11,
-      "python": 7,
+      "python": 10,
       "rust": 11
     }
   }

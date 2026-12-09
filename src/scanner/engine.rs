@@ -232,6 +232,7 @@ fn normalize_curve(raw: &str) -> String {
         "p256" | "secp256r1" | "prime256v1" | "ecdh_p256" => "P-256".to_string(),
         "p384" | "secp384r1" | "ecdh_p384" => "P-384".to_string(),
         "p521" | "secp521r1" | "ecdh_p521" => "P-521".to_string(),
+        "x25519" => "X25519".to_string(),
         _ => trimmed.to_string(),
     }
 }

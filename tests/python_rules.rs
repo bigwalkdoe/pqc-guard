@@ -17,6 +17,9 @@ fn finds_python_asymmetric_key_generation() {
             ("pqc-dsa-keygen", "DSA-2048"),
             ("pqc-dh-keygen", "DH-2048"),
             ("pqc-eddsa-keygen", "EdDSA"),
+            ("pqc-ecdh-keygen", "ECDH"),
+            ("pqc-ecdh-exchange", "ECDH"),
+            ("pqc-ecdh-exchange", "ECDH"),
         ]
     );
 }
