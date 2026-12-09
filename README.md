@@ -49,6 +49,29 @@ pqc-guard scan . --fail-on critical
 
 The scan is deterministic: findings are sorted, IDs are stable UUIDv5 values, and CBOM serial numbers depend only on the discovered components. Set `SOURCE_DATE_EPOCH` to pin the CBOM metadata timestamp for reproducible builds.
 
+## Baselines and CI
+
+Adopt the scanner incrementally by saving current findings as a baseline, then failing only on findings that are not in it:
+
+```bash
+# Save the current findings as a baseline
+pqc-guard scan . --format json --output pqc-baseline.json
+
+# After a migration, fail while any baseline finding remains
+pqc-guard verify . --baseline pqc-baseline.json
+
+# In CI, fail only when the scan finds something not in the baseline
+pqc-guard ci . --baseline pqc-baseline.json
+```
+
+- `verify` exits `1` while any baseline fingerprint remains. New findings are printed as `NEW` but do not affect its exit code.
+- `ci` exits `1` only when the scan has a fingerprint absent from the baseline.
+- Both exit `2` for a missing or invalid baseline, or a scan error.
+
+Baselines are ordinary `scan --format json` reports; only `findings[].fingerprint` is matched. Fingerprints ignore line numbers but include the scan-relative path, rule, and normalized snippet, so create and compare a baseline from the same root. Duplicate identical calls are counted as separate occurrences, so removing one copy does not resolve the other.
+
+Both commands print a `Baseline` / `Resolved` / `Remaining` / `New` summary and list findings sorted by location.
+
 ## MCP server
 
 `pqc-guard mcp` serves two tools over MCP stdio. Point your agent at `examples/mcp.json`:
@@ -92,7 +115,7 @@ Critical findings are Shor-vulnerable asymmetric algorithms. Moderate findings c
 
 ## Limitations
 
-- No `verify` command or `ci --baseline` yet; only whole-tree scans.
+- No automatic baseline update or inline suppression comments; scope a baseline to the files being migrated.
 - No X.509 parsing or certificate-chain inspection.
 - No AES key-size inference.
 - No Ed25519 *usage* detection beyond key generation.
