@@ -1,0 +1,16 @@
+name: pqc-guard
+description: Deterministic post-quantum cryptography scanner and MCP remediation server. Scans Go/Python/Rust/Java/C++ for quantum-vulnerable crypto (RSA, ECC, DH, SHA-1) and serves NIST FIPS 203/204 migration recipes.
+homepage: https://github.com/bigwalkdoe/pqc-guard
+repository: https://github.com/bigwalkdoe/pqc-guard
+license: Apache-2.0
+runtime: binary
+command: pqc-guard
+args:
+  - mcp
+tools:
+  - scan_codebase
+  - get_pqc_remediation_recipe
+categories:
+  - security
+  - developer-tools
+  - compliance
