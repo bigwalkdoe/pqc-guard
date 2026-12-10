@@ -81,6 +81,13 @@ Communicates over stdio (JSON-RPC). Example client config:
 
 The recipes are embedded from `playbooks/fips_203_mlkem.md` and `playbooks/fips_204_mldsa.md`.
 
+### MCP Registry Listings
+
+- **Smithery:** `smithery install pqc-guard` (config: `smithery.yaml`)
+- **Docker:** `docker run --rm -i pqc-guard-mcp` (image built from `Dockerfile.mcp`)
+- **Manual:** install binary + add to your MCP client config (see above)
+
+
 ---
 
 ## Usage
