@@ -13,6 +13,7 @@ pub mod binary;
 pub mod deps;
 pub mod engine;
 pub mod rules;
+pub mod secrets;
 pub mod tls_endpoint;
 
 use engine::{Language, scan_with_parser};
@@ -134,6 +135,10 @@ pub fn scan_directory(root: &Path) -> Result<ScanReport, ScanError> {
         findings.extend(crate::scanner::binary::scan_binary(root, path));
         files_scanned += 1;
     }
+    // Secret scanning (gitleaks-style) across all text files.
+    let secret_findings = crate::scanner::secrets::scan_directory_secrets(root);
+    files_scanned += secret_findings.len().min(1); // count as 1 if any
+    findings.extend(secret_findings);
 
     findings.sort_by(|a, b| {
         a.file_path
