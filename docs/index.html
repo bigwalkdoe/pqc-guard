@@ -37,7 +37,26 @@
   .terminal .dim { color: var(--muted); }
   section { padding: 3rem 0; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
-  @media (max-width: 720px) { .cols { grid-template-columns: 1fr; } h1 { font-size: 2rem; } }
+  @media (max-width: 720px) {
+    .cols { grid-template-columns: 1fr; }
+    h1 { font-size: 1.8rem; }
+    h2 { font-size: 1.4rem; }
+    .hero { padding: 2.5rem 0 1.5rem; }
+    .sub { font-size: 1rem; }
+    .cta { padding: .6rem 1.2rem; font-size: .9rem; display: block; margin: .4rem auto; max-width: 280px; }
+    nav .container { flex-wrap: wrap; gap: .5rem; }
+    nav a { margin-left: .75rem; font-size: .8rem; }
+    .terminal { font-size: .7rem; padding: .75rem; }
+    .grid { grid-template-columns: 1fr; }
+    table { font-size: .75rem; }
+    th, td { padding: .4rem; }
+  }
+  @media (max-width: 480px) {
+    h1 { font-size: 1.5rem; }
+    .container { padding: 0 1rem; }
+    .trust span { display: block; margin: .25rem 0; }
+    table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  }
   .step { display: flex; gap: 1rem; align-items: flex-start; margin: 1.5rem 0; }
   .step .num { background: var(--accent); color:#0d1117; width:2rem; height:2rem; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; flex-shrink:0; }
   table { width:100%; border-collapse: collapse; margin: 1rem 0; font-size:.9rem; }
@@ -73,7 +92,7 @@
     <p class="trust"><span>Apache 2.0 Core</span> • <span>Zero-Telemetry Local Execution</span> • <span>NIST FIPS 203 / 204 / 205 Ready</span> • <span>DORA &amp; NIS2 Aligned</span></p>
 
     <div class="terminal">
-      <img src="demo.gif" alt="pqc-guard demo" style="width:100%;border-radius:6px;">
+      <img src="demo.gif" alt="pqc-guard demo" style="width:100%;max-width:100%;border-radius:6px;height:auto;">
       <div class="dim">&nbsp;</div>
       <div class="dim">Scanning 1,420 files in 68ms (Rust Tree-sitter Engine)...</div>
       <div class="dim">&nbsp;</div>
