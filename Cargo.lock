@@ -1454,6 +1454,7 @@ dependencies = [
  "clap",
  "ignore",
  "rayon",
+ "regex",
  "reqwest",
  "rmcp",
  "rusqlite",
