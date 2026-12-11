@@ -157,6 +157,7 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<ExitCode> {
+    pqc_guard::license::check()?;
     let cli = Cli::parse();
     match cli.command {
         Commands::Scan(args) => run_scan(args),

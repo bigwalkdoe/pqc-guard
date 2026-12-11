@@ -1,4 +1,5 @@
 pub mod baseline;
+pub mod license;
 pub mod cbom;
 #[cfg(feature = "dashboard")]
 pub mod dashboard;
