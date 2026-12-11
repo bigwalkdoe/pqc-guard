@@ -128,14 +128,11 @@ pub async fn handle_webhook(State(state): State<AppState>, body: String) -> Stat
     };
 
     let event_type = event["event"].as_str().unwrap_or("");
-    match event_type {
-        "charge.success" => {
-            let data = &event["data"];
-            let org = data["metadata"]["org"].as_str().unwrap_or("default");
-            let tier = data["metadata"]["tier"].as_str().unwrap_or("community");
-            let _ = state.storage.set_org_tier(org, tier);
-        }
-        _ => {}
+    if event_type == "charge.success" {
+        let data = &event["data"];
+        let org = data["metadata"]["org"].as_str().unwrap_or("default");
+        let tier = data["metadata"]["tier"].as_str().unwrap_or("community");
+        let _ = state.storage.set_org_tier(org, tier);
     }
     StatusCode::OK
 }
