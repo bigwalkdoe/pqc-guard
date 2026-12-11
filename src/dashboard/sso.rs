@@ -7,7 +7,6 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-
 /// SSO provider configuration for an organization.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SsoConfig {

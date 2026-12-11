@@ -155,8 +155,7 @@ impl Storage {
              FROM repos r ORDER BY r.name"
         };
         let mut stmt = conn.prepare(sql)?;
-        let rows: Vec<RepoRow> = if let Some(o) = org
-        {
+        let rows: Vec<RepoRow> = if let Some(o) = org {
             stmt.query_map(params![o], |row| {
                 Ok((
                     row.get(0)?,

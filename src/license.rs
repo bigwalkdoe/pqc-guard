@@ -1,6 +1,6 @@
 //! Optional license enforcement for paid builds.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 
 pub fn check() -> Result<()> {
     if std::env::var("DEVTOOLS_ENFORCE").ok().as_deref() != Some("1") {

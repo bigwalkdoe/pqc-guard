@@ -29,7 +29,8 @@ pub async fn initialize_transaction(
     State(_state): State<AppState>,
     Json(req): Json<PaystackCheckoutRequest>,
 ) -> Result<Json<PaystackCheckoutResponse>, StatusCode> {
-    let paystack_key = std::env::var("PAYSTACK_SECRET_KEY").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let paystack_key =
+        std::env::var("PAYSTACK_SECRET_KEY").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let amount = match req.tier.as_str() {
         "team" => 4900 * 100, // $49 in kobo (Paystack uses smallest currency unit)
@@ -60,9 +61,18 @@ pub async fn initialize_transaction(
     }
 
     let data: serde_json::Value = resp.json().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
-    let auth_url = data["data"]["authorization_url"].as_str().ok_or(StatusCode::BAD_GATEWAY)?.to_string();
-    let access_code = data["data"]["access_code"].as_str().ok_or(StatusCode::BAD_GATEWAY)?.to_string();
-    let reference = data["data"]["reference"].as_str().ok_or(StatusCode::BAD_GATEWAY)?.to_string();
+    let auth_url = data["data"]["authorization_url"]
+        .as_str()
+        .ok_or(StatusCode::BAD_GATEWAY)?
+        .to_string();
+    let access_code = data["data"]["access_code"]
+        .as_str()
+        .ok_or(StatusCode::BAD_GATEWAY)?
+        .to_string();
+    let reference = data["data"]["reference"]
+        .as_str()
+        .ok_or(StatusCode::BAD_GATEWAY)?
+        .to_string();
 
     Ok(Json(PaystackCheckoutResponse {
         authorization_url: auth_url,
@@ -76,11 +86,15 @@ pub async fn verify_transaction(
     State(state): State<AppState>,
     axum::extract::Path(reference): axum::extract::Path<String>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let paystack_key = std::env::var("PAYSTACK_SECRET_KEY").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let paystack_key =
+        std::env::var("PAYSTACK_SECRET_KEY").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let client = reqwest::Client::new();
     let resp = client
-        .get(format!("https://api.paystack.co/transaction/verify/{}", reference))
+        .get(format!(
+            "https://api.paystack.co/transaction/verify/{}",
+            reference
+        ))
         .header("Authorization", format!("Bearer {}", paystack_key))
         .send()
         .await
@@ -94,8 +108,12 @@ pub async fn verify_transaction(
 
     // If payment successful, upgrade org
     if data["data"]["status"].as_str() == Some("success") {
-        let org = data["data"]["metadata"]["org"].as_str().unwrap_or("default");
-        let tier = data["data"]["metadata"]["tier"].as_str().unwrap_or("community");
+        let org = data["data"]["metadata"]["org"]
+            .as_str()
+            .unwrap_or("default");
+        let tier = data["data"]["metadata"]["tier"]
+            .as_str()
+            .unwrap_or("community");
         let _ = state.storage.set_org_tier(org, tier);
     }
 
@@ -103,10 +121,7 @@ pub async fn verify_transaction(
 }
 
 /// Paystack webhook handler.
-pub async fn handle_webhook(
-    State(state): State<AppState>,
-    body: String,
-) -> StatusCode {
+pub async fn handle_webhook(State(state): State<AppState>, body: String) -> StatusCode {
     let event: serde_json::Value = match serde_json::from_str(&body) {
         Ok(e) => e,
         Err(_) => return StatusCode::BAD_REQUEST,
