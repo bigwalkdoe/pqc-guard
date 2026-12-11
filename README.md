@@ -15,7 +15,7 @@
 
 ## Why pqc-guard?
 
-NIST deprecated RSA, ECDSA, and DH. Your auditor will ask. The migration to ML-KEM and ML-DSA is inevitable — the only question is whether you find the call sites now or during a fire drill. pqc-guard parses Go, Python, Rust, Java, and C++ with tree-sitter, reports the algorithms Shor's algorithm breaks, detects leaked secrets (AWS keys, GitHub tokens, private keys), emits CycloneDX 1.6 CBOM and SARIF 2.1.0, and serves FIPS 203/204 migration recipes to AI agents over MCP.
+NIST deprecated RSA, ECDSA, and DH. Your auditor will ask. The migration to ML-KEM and ML-DSA is inevitable. The only question is whether you find the call sites now or during a fire drill. pqc-guard parses Go, Python, Rust, Java, and C++ with tree-sitter, reports the algorithms Shor's algorithm breaks, detects leaked secrets (AWS keys, GitHub tokens, private keys), emits CycloneDX 1.6 CBOM and SARIF 2.1.0, and serves FIPS 203/204 migration recipes to AI agents over MCP.
 
 - **AST-accurate, not regex.** Tree-sitter queries catch real call sites, not comments or strings.
 - **Line-precise findings.** File, line range, exact snippet, and the NIST replacement primitive.
