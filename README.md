@@ -2,10 +2,10 @@
 
 # `pqc-guard`
 
-**Deterministic scanner for quantum-vulnerable cryptography in Go, Python, and Rust.**
+**Deterministic scanner for quantum-vulnerable cryptography and secrets in Go, Python, Rust, Java, and C++.**
 
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
-[![Version](https://img.shields.io/badge/version-0.1.0-0ea5e9?style=flat-square)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-0.6.0-0ea5e9?style=flat-square)](Cargo.toml)
 
 [Quickstart](#quickstart) • [MCP Setup](#mcp-server-setup) • [Usage](#usage) • [Development](#development)
 
@@ -15,12 +15,13 @@
 
 ## Why pqc-guard?
 
-NIST deprecated RSA, ECDSA, and DH. Your auditor will ask. The migration to ML-KEM and ML-DSA is inevitable — the only question is whether you find the call sites now or during a fire drill. pqc-guard parses Go, Python, and Rust with tree-sitter, reports the algorithms Shor's algorithm breaks, emits CycloneDX 1.6 CBOM and SARIF 2.1.0, and serves FIPS 203/204 migration recipes to AI agents over MCP.
+NIST deprecated RSA, ECDSA, and DH. Your auditor will ask. The migration to ML-KEM and ML-DSA is inevitable — the only question is whether you find the call sites now or during a fire drill. pqc-guard parses Go, Python, Rust, Java, and C++ with tree-sitter, reports the algorithms Shor's algorithm breaks, detects leaked secrets (AWS keys, GitHub tokens, private keys), emits CycloneDX 1.6 CBOM and SARIF 2.1.0, and serves FIPS 203/204 migration recipes to AI agents over MCP.
 
 - **AST-accurate, not regex.** Tree-sitter queries catch real call sites, not comments or strings.
 - **Line-precise findings.** File, line range, exact snippet, and the NIST replacement primitive.
 - **Drop-in CI gate.** `pqc-guard ci --baseline` blocks new RSA/ECC without breaking the build on legacy debt.
 - **IDE MCP server.** `pqc-guard mcp` inside Cursor/Claude Code/Windsurf for inline FIPS playbooks.
+- **Secret scanning.** Gitleaks-style detection of AWS keys, GitHub tokens, private keys, JWTs, and hardcoded passwords.
 - **Free forever.** Apache 2.0 / MIT. No sign-up, no API key, no telemetry.
 
 ---
@@ -110,6 +111,9 @@ pqc-guard ci . --baseline .github/pqc-baseline.json
 
 # Probe a live TLS endpoint
 pqc-guard scan-tls example.com:443
+
+# Secret scanning (automatic during scan)
+pqc-guard scan . --format table  # includes secret findings
 ```
 
 Additional scanning (automatic during `scan`): X.509 certificates (PEM/DER), dependency lockfiles (`Cargo.lock`, `go.mod`, `requirements.txt`), ELF/Mach-O/PE binaries.
@@ -139,6 +143,8 @@ cargo build --release --features dashboard
 pqc-guard dashboard ingest --url http://localhost:8080 --repo my-repo --commit $(git rev-parse HEAD) .
 ```
 
+Features: multi-tenant org scoping, drift tracking, trend charts, webhook alerts, SSO/SAML scaffolding, Stripe + Paystack billing, tier enforcement.
+
 ---
 
 ## Development
@@ -159,6 +165,13 @@ cargo build --release --features dashboard
 
 ### Contributing
 See [CONTRIBUTING.md](CONTRIBUTING.md). Design specs and plans live in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
+
+## Links
+
+- **Landing page:** https://bigwalkdoe.github.io/pqc-guard/
+- **Dashboard:** https://pqc-guard.fly.dev
+- **GitHub:** https://github.com/bigwalkdoe/pqc-guard
+- **Releases:** https://github.com/bigwalkdoe/pqc-guard/releases
 
 ## License
 
