@@ -9,7 +9,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::dashboard::{billing, sso, storage::Storage, ui};
+use crate::dashboard::{billing, paystack, sso, storage::Storage, ui};
 use crate::scanner::ScanReport;
 
 #[derive(Deserialize)]
@@ -66,6 +66,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/reports", post(ingest))
         .merge(billing::router())
         .merge(sso::router())
+        .merge(paystack::router())
         .with_state(state)
 }
 
