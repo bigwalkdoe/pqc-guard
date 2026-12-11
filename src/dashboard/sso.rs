@@ -1,5 +1,4 @@
 use crate::dashboard::api::AppState;
-use crate::dashboard::storage::Storage;
 use axum::{
     Json, Router,
     extract::{Query, State},
@@ -7,7 +6,7 @@ use axum::{
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+
 
 /// SSO provider configuration for an organization.
 #[derive(Debug, Clone, Serialize, Deserialize)]

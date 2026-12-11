@@ -153,7 +153,7 @@ async fn ingest(
         .storage
         .get_org_tier(org)
         .unwrap_or_else(|_| "community".to_string());
-    let tier = crate::dashboard::billing::Tier::from_str(&tier_str);
+    let tier = crate::dashboard::billing::Tier::from_str_value(&tier_str);
     let repos = state.storage.list_repos(Some(org)).unwrap_or_default();
     if repos.len() >= tier.max_repos() && !repos.iter().any(|r| r.name == body.repo) {
         return Err(StatusCode::FORBIDDEN);

@@ -1,5 +1,4 @@
 use crate::dashboard::api::AppState;
-use crate::dashboard::storage::Storage;
 use axum::{
     Json, Router,
     extract::State,
@@ -7,7 +6,7 @@ use axum::{
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+
 
 /// Subscription tier for an organization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,7 +26,7 @@ impl Tier {
         }
     }
 
-    pub fn from_str(s: &str) -> Self {
+    pub fn from_str_value(s: &str) -> Self {
         match s.to_ascii_lowercase().as_str() {
             "team" => Tier::Team,
             "enterprise" => Tier::Enterprise,
@@ -78,10 +77,10 @@ pub struct CheckoutResponse {
 
 /// Create a Stripe checkout session for upgrading an org.
 pub async fn create_checkout(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Json(req): Json<CheckoutRequest>,
 ) -> Result<Json<CheckoutResponse>, StatusCode> {
-    let tier = Tier::from_str(&req.tier);
+    let tier = Tier::from_str_value(&req.tier);
     if tier == Tier::Community {
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -92,7 +91,7 @@ pub async fn create_checkout(
 
     // Call Stripe REST API to create checkout session
     let client = reqwest::Client::new();
-    let mut params = vec![
+    let params = vec![
         ("mode", "subscription".to_string()),
         ("success_url", req.success_url.clone()),
         ("cancel_url", req.cancel_url.clone()),

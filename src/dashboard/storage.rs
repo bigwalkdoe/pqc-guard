@@ -60,6 +60,8 @@ pub struct Storage {
     conn: Mutex<Connection>,
 }
 
+type RepoRow = (String, String, Option<String>, Option<String>, i64);
+
 impl Storage {
     pub fn open(path: &str) -> Result<Self, StorageError> {
         let conn = Connection::open(path)?;
@@ -153,7 +155,7 @@ impl Storage {
              FROM repos r ORDER BY r.name"
         };
         let mut stmt = conn.prepare(sql)?;
-        let rows: Vec<(String, String, Option<String>, Option<String>, i64)> = if let Some(o) = org
+        let rows: Vec<RepoRow> = if let Some(o) = org
         {
             stmt.query_map(params![o], |row| {
                 Ok((
