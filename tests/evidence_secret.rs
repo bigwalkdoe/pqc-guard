@@ -102,7 +102,7 @@ async fn evidence_endpoint_fails_closed_without_strong_secret() {
             )
             .await,
             StatusCode::INTERNAL_SERVER_ERROR,
-            "secret {secret:?} should be rejected",
+            "weak or missing secret should be rejected",
         );
         assert_eq!(
             status_of(
@@ -112,7 +112,7 @@ async fn evidence_endpoint_fails_closed_without_strong_secret() {
             )
             .await,
             StatusCode::INTERNAL_SERVER_ERROR,
-            "secret {secret:?} should be rejected",
+            "weak or missing secret should be rejected",
         );
     }
 }
