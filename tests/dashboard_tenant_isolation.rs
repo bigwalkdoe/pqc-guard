@@ -873,7 +873,9 @@ async fn sso_issuer_rejects_unsafe_endpoints() {
 #[tokio::test]
 async fn sso_callback_rejects_unsafe_stored_issuer() {
     let st = state_with_two_tenants();
-    // Simulate a config that predates issuer validation.
+    // Simulate a config that predates issuer validation. Login now rejects it,
+    // so pre-seed a valid, tenant-bound state nonce to exercise the callback's
+    // defense-in-depth check directly.
     st.storage
         .save_sso_config(&pqc_guard::dashboard::sso::SsoConfig {
             org: "tenant-a".to_string(),
@@ -885,44 +887,70 @@ async fn sso_callback_rejects_unsafe_stored_issuer() {
             scopes: "openid".to_string(),
         })
         .unwrap();
-    let app = router(st.clone());
-
-    // Start a login to obtain a valid, tenant-bound state nonce.
-    let (status, headers) = send_raw(
-        app.clone(),
-        "GET",
-        "/api/sso/login?org=tenant-a",
-        Some("tok-a"),
-        None,
-    )
-    .await;
-    assert!(status.is_redirection(), "expected a redirect, got {status}");
-    let location = headers
-        .get(axum::http::header::LOCATION)
-        .unwrap()
-        .to_str()
-        .unwrap()
-        .to_string();
-    let state = location
-        .split("state=")
-        .nth(1)
-        .unwrap()
-        .split('&')
-        .next()
-        .unwrap()
-        .to_string();
+    st.sso_states.lock().unwrap().insert(
+        "callback-defense-nonce".to_string(),
+        ("tenant-a".to_string(), Instant::now()),
+    );
+    let app = router(st);
 
     // The callback must refuse to POST the authorization code to the internal
     // issuer instead of forwarding it.
     let (status, _) = send(
         app,
         "GET",
-        &format!("/api/sso/callback?code=abc&state={state}"),
+        "/api/sso/callback?code=abc&state=callback-defense-nonce",
         None,
         None,
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn sso_login_rejects_unsafe_issuer() {
+    let st = state_with_two_tenants();
+    st.storage
+        .save_sso_config(&pqc_guard::dashboard::sso::SsoConfig {
+            org: "tenant-a".to_string(),
+            provider: "oidc".to_string(),
+            issuer: "https://127.0.0.1".to_string(),
+            client_id: "cid".to_string(),
+            client_secret: "csecret".to_string(),
+            redirect_uri: "https://app.example/cb".to_string(),
+            scopes: "openid".to_string(),
+        })
+        .unwrap();
+    let app = router(st);
+
+    let (status, _) = send(app, "GET", "/api/sso/login?org=tenant-a", None, None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn sso_login_redirects_for_valid_issuer() {
+    let st = state_with_two_tenants();
+    st.storage
+        .save_sso_config(&pqc_guard::dashboard::sso::SsoConfig {
+            org: "tenant-a".to_string(),
+            provider: "oidc".to_string(),
+            issuer: "https://idp.invalid/realms/corp".to_string(),
+            client_id: "cid".to_string(),
+            client_secret: "csecret".to_string(),
+            redirect_uri: "https://app.example/cb".to_string(),
+            scopes: "openid".to_string(),
+        })
+        .unwrap();
+    let app = router(st);
+
+    let (status, headers) = send_raw(app, "GET", "/api/sso/login?org=tenant-a", None, None).await;
+    assert!(status.is_redirection(), "expected a redirect, got {status}");
+    let location = headers
+        .get(axum::http::header::LOCATION)
+        .unwrap()
+        .to_str()
+        .unwrap();
+    assert!(location.contains("idp.invalid/realms/corp/authorize"));
+    assert!(location.contains("state="));
 }
 
 #[tokio::test]

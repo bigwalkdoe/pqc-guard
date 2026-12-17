@@ -59,6 +59,16 @@ fn consume_state(state: &AppState, nonce: &str) -> Option<String> {
     (issued.elapsed() < STATE_TTL).then_some(org)
 }
 
+/// Peek the organization bound to a state nonce without consuming it.
+///
+/// Used when a response must be validated before the nonce is burned, so a
+/// rejected or unsigned request cannot invalidate the legitimate login.
+fn peek_state(state: &AppState, nonce: &str) -> Option<String> {
+    let states = state.sso_states.lock().unwrap();
+    let (org, issued) = states.get(nonce)?;
+    (issued.elapsed() < STATE_TTL).then_some(org.clone())
+}
+
 /// Initiate OIDC login — redirect to provider with a one-time state nonce.
 pub async fn oidc_login(
     State(state): State<AppState>,
@@ -72,6 +82,9 @@ pub async fn oidc_login(
     if cfg.provider != "oidc" {
         return Err(StatusCode::BAD_REQUEST);
     }
+    // Reject unsafe issuers (non-HTTPS/internal/reserved) before redirecting the
+    // browser; the callback validates again as defense in depth.
+    validate_issuer(&cfg.issuer)?;
     let nonce = issue_state(&state, org);
     let auth_url = format!(
         "{}/authorize?client_id={}&redirect_uri={}&response_type=code&scope={}&state={}",
@@ -350,7 +363,10 @@ pub async fn saml_acs(
         .map_err(|_| StatusCode::BAD_REQUEST)?;
     let xml = String::from_utf8(bytes).map_err(|_| StatusCode::BAD_REQUEST)?;
     let in_response_to = extract_in_response_to(&xml).ok_or(StatusCode::UNAUTHORIZED)?;
-    let org = consume_saml_state(&state, &in_response_to)?;
+    // Peek the org bound to the request nonce before verifying the signature, so
+    // an unsigned/unauthenticated response cannot burn the nonce and block the
+    // legitimate login.
+    let org = peek_state(&state, &in_response_to).ok_or(StatusCode::UNAUTHORIZED)?;
     let cfg = state
         .storage
         .get_saml_config(&org)
@@ -371,6 +387,10 @@ pub async fn saml_acs(
     // Audience, expiry and subject are authorization conditions beyond signature validity.
     let subject = validate_saml_assertion(&xml, &cfg.sp_entity_id, chrono::Utc::now())
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    // Burn the one-time nonce only after the response has been validated.
+    consume_saml_state(&state, &in_response_to)?;
+
     let token = issue_session_token(&state, &org)?;
 
     Ok(Json(serde_json::json!({
