@@ -15,6 +15,7 @@ pub enum Language {
     Rust,
     Java,
     Cpp,
+    Container,
 }
 
 impl Language {
@@ -25,6 +26,7 @@ impl Language {
             "rs" => Some(Language::Rust),
             "java" => Some(Language::Java),
             "cpp" | "cc" | "cxx" | "hpp" | "h" => Some(Language::Cpp),
+            "tar" | "tgz" => Some(Language::Container),
             _ => None,
         }
     }
@@ -36,6 +38,7 @@ impl Language {
             Language::Rust => "rust",
             Language::Java => "java",
             Language::Cpp => "cpp",
+            Language::Container => "container",
         }
     }
 
@@ -46,6 +49,7 @@ impl Language {
             Language::Rust => tree_sitter_rust::LANGUAGE.into(),
             Language::Java => tree_sitter_java::LANGUAGE.into(),
             Language::Cpp => tree_sitter_cpp::LANGUAGE.into(),
+            Language::Container => panic!("Container language has no tree-sitter grammar"),
         }
     }
 }
@@ -70,6 +74,7 @@ impl QuerySet {
             Language::Rust => &self.rust,
             Language::Java => &self.java,
             Language::Cpp => &self.cpp,
+            Language::Container => panic!("Container language has no tree-sitter query"),
         }
     }
 }

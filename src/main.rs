@@ -9,7 +9,7 @@ use pqc_guard::baseline::{Comparison, compare, load_baseline};
 use pqc_guard::cbom::cyclonedx::{timestamp_now, to_cbom};
 use pqc_guard::cbom::sarif::to_sarif;
 use pqc_guard::scanner::rules::CryptoFinding;
-use pqc_guard::scanner::{ScanReport, filter_critical, scan_directory};
+use pqc_guard::scanner::{ScanReport, filter_critical, scan_directory, scan_single_file};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -185,7 +185,13 @@ fn run() -> Result<ExitCode> {
 }
 
 fn run_scan(args: ScanArgs) -> Result<ExitCode> {
-    let mut report = scan_directory(&args.path)?;
+    // If path is a single file (e.g., container image tarball), scan it directly
+    let report = if args.path.is_file() {
+        scan_single_file(&args.path)?
+    } else {
+        scan_directory(&args.path)?
+    };
+    let mut report = report;
     if let Some(path) = &args.suppress {
         let suppressions = pqc_guard::scanner::load_suppressions(path)?;
         pqc_guard::scanner::apply_suppressions(&mut report, &suppressions);
@@ -267,7 +273,12 @@ fn run_verify(args: CompareArgs) -> Result<ExitCode> {
 
 fn run_ci(args: CompareArgs) -> Result<ExitCode> {
     let baseline = load_baseline(&args.baseline)?;
-    let report = scan_directory(&args.path)?;
+    // If path is a single file (e.g., container image tarball), scan it directly
+    let report = if args.path.is_file() {
+        scan_single_file(&args.path)?
+    } else {
+        scan_directory(&args.path)?
+    };
     print_warnings(&report);
     if let Some(code) = reject_partial_comparison(&report) {
         return Ok(code);
