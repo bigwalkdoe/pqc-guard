@@ -640,11 +640,21 @@ mod tests {
     }
 
     fn assertion_xml(audience: &str, expiry: &str, name_id: Option<&str>) -> String {
+        let nonce = uuid::Uuid::new_v4().to_string();
+        assertion_xml_with_nonce(audience, expiry, name_id, &nonce)
+    }
+
+    fn assertion_xml_with_nonce(
+        audience: &str,
+        expiry: &str,
+        name_id: Option<&str>,
+        nonce: &str,
+    ) -> String {
         let name = name_id
             .map(|n| format!("<saml:NameID>{n}</saml:NameID>"))
             .unwrap_or_default();
         format!(
-            r#"<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"><saml:Subject>{name}<saml:SubjectConfirmationData InResponseTo="nonce-1"/></saml:Subject><saml:Conditions NotOnOrAfter="{expiry}"/><saml:AudienceRestriction><saml:Audience>{audience}</saml:Audience></saml:AudienceRestriction></saml:Assertion>"#
+            r#"<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"><saml:Subject>{name}<saml:SubjectConfirmationData InResponseTo="{nonce}"/></saml:Subject><saml:Conditions NotOnOrAfter="{expiry}"/><saml:AudienceRestriction><saml:Audience>{audience}</saml:Audience></saml:AudienceRestriction></saml:Assertion>"#
         )
     }
 
@@ -704,12 +714,14 @@ mod tests {
 
     #[test]
     fn saml_in_response_to_is_extracted() {
-        let xml = assertion_xml(
+        let nonce = uuid::Uuid::new_v4().to_string();
+        let xml = assertion_xml_with_nonce(
             "https://sp.example.com",
             "2026-06-01T00:10:00Z",
             Some("alice@example.com"),
+            &nonce,
         );
-        assert_eq!(extract_in_response_to(&xml), Some("nonce-1".to_string()));
+        assert_eq!(extract_in_response_to(&xml), Some(nonce));
         assert_eq!(extract_in_response_to("<xml/>"), None);
     }
 
@@ -737,14 +749,15 @@ mod tests {
 
     #[test]
     fn saml_authn_request_carries_state_nonce() {
+        let nonce = uuid::Uuid::new_v4().to_string();
         let xml = build_authn_request(
-            "nonce-1",
+            &nonce,
             "2026-06-01T00:00:00Z",
             "https://idp.example.com/sso",
             "https://sp.example.com/acs",
             "https://sp.example.com",
         );
-        assert!(xml.contains("ID=\"nonce-1\""));
+        assert!(xml.contains(&format!("ID=\"{nonce}\"")));
         assert!(xml.contains("Destination=\"https://idp.example.com/sso\""));
         assert!(xml.contains("AssertionConsumerServiceURL=\"https://sp.example.com/acs\""));
         assert!(xml.contains("<saml:Issuer>https://sp.example.com</saml:Issuer>"));
