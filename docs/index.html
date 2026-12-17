@@ -132,8 +132,17 @@
 
 <section id="whatsnew">
   <div class="container">
-    <h2>What's New in v0.6.1</h2>
-    <p style="text-align:center;max-width:760px;margin:0 auto 2rem;">The latest release ships secret scanning, fail-closed dashboard authentication, and signed Paystack billing, alongside OIDC SSO (GA).</p>
+    <h2>What's New in v0.7.0</h2>
+    <p style="text-align:center;max-width:760px;margin:0 auto 2rem;">The first release in the v0.7–v1.0 window ships automated PR remediation (Enterprise), signed compliance evidence packs for NIST/FedRAMP/DORA/NIS2, hardened SAML login with nonce binding and viewer sessions, and fail-closed evidence signing. It also includes the security fixes from the 2026-12-17 audit: tenant isolation, tier escalation, and SSRF.</p>
+    <div class="grid">
+      <div class="card"><h3>Automated PR Remediation (Enterprise)</h3><p>Scans a repo, generates conservative PQC migration edits, and opens a real pull request from a <code>pqc-bot/*</code> branch via the GitHub API. Gated to the Enterprise tier; viewers cannot trigger it.</p></div>
+      <div class="card"><h3>Signed Compliance Evidence Packs</h3><p>NIST/FedRAMP/DORA/NIS2 control assessments with HMAC-SHA256-signed evidence packs served from the dashboard, with a control catalogue API.</p></div>
+      <div class="card"><h3>Hardened SAML SSO</h3><p>ACS peeks the state-bound org, verifies the XML signature and audience/expiry/subject, then burns the one-time nonce; sessions are viewer-scoped and org-bound.</p></div>
+      <div class="card"><h3>Security Hardening</h3><p>Fail-closed evidence signing (requires a strong <code>EVIDENCE_SIGNING_SECRET</code>), org-derived container diffs, Enterprise-gated tier changes, and SSRF-validated OIDC issuers at login and callback.</p></div>
+      <div class="card"><h3>OIDC + SAML SSO</h3><p>OIDC login/callback with one-time state nonces (GA). SAML config, metadata, signature verification and ACS are implemented.</p></div>
+      <div class="card"><h3>Self-Hosted Dashboard</h3><p>Token-scoped tenant isolation, drift tracking, trend data, and optional webhook alerts. Authentication is required by default.</p></div>
+    </div>
+    <h3 style="text-align:center;margin-top:2.5rem;">Previously: v0.6.1</h3>
     <div class="grid">
       <div class="card"><h3>Secret Scanning</h3><p>9 gitleaks-style rules for AWS keys, GitHub tokens, private keys, JWTs, and hardcoded passwords. Runs automatically during <code>scan</code> and redacts values in every export.</p></div>
       <div class="card"><h3>Paystack + Stripe Billing</h3><p>Paystack and Stripe initialize, verify and signed webhook handlers; Stripe checkout, tier lookup, and signed webhooks.</p></div>
@@ -250,7 +259,7 @@
     <p style="text-align:center;max-width:760px;margin:0 auto 2rem;">Shipped capabilities above. These items are in progress or planned—listed here so the rest of the page stays focused on what works today.</p>
     <div class="grid">
       <div class="card"><h3>Compliance Evidence Packs</h3><p>NIST/FedRAMP/DORA/NIS2 export packages, remediation timelines, and signed audit trails.</p></div>
-      <div class="card"><h3>Automated PR Remediation</h3><p>Bot-generated PQC migration PRs with baseline-aware diffing across repos.</p></div>
+      <div class="card"><h3>Automated PR Remediation</h3><p>Available in the dashboard (Enterprise tier): scans a repo, applies conservative PQC migration edits, and opens a pull request from a <code>pqc-bot/*</code> branch via the GitHub API. Multi-repo orchestration and baseline-aware diffing across many repos remain on the roadmap.</p></div>
       <div class="card"><h3>Deeper Scanning</h3><p>Runtime and container scanning, expanded binary/dependency analysis, org-wide CBOM aggregation.</p></div>
       <div class="card"><h3>Enterprise Packaging (Planned)</h3><p>MSA/DPA/SLA templates, SIG/CAIQ responses, and formal support terms are planned; contact us for current scope.</p></div>
     </div>

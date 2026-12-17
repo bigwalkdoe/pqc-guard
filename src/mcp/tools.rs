@@ -192,7 +192,7 @@ impl PqcServer {
 
 #[tool_handler(
     name = "pqc-guard",
-    version = "0.6.1",
+    version = "0.7.0",
     instructions = "Use scan_codebase first to find quantum-vulnerable cryptography, then \
                     get_pqc_remediation_recipe with the reported language and primitive. Re-run \
                     scan_codebase after the migration to confirm the finding is gone."

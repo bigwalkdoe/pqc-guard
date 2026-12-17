@@ -7,7 +7,7 @@ and the pricing table must match this register.
 
 Status values: **Implemented**, **Limited**, **Experimental**, **Planned**, **Not certified**.
 
-Last reviewed: 2026-12-16, scanner `0.6.1` (release commit 7a37897b; v0.6.1 release run 49655007794 success).
+Last reviewed: 2026-12-17, scanner `0.7.0` (v0.7.0 release; v0.6.1 baseline at commit 7a37897b, release run 49655007794 success).
 
 ## Product and detection
 
@@ -46,7 +46,7 @@ Last reviewed: 2026-12-16, scanner `0.6.1` (release commit 7a37897b; v0.6.1 rele
 | Bounded scan/output budgets | Limited | `ScanLimits`, `PQC_GUARD_MCP_MAX_OUTPUT_BYTES`; budgets enforced in walk/read paths; sparse/size-change/aggregate-budget/concurrency tests pass (`tests/walker.rs`). Formal peak-memory benchmark added (`scripts/benchmark.py` records peak RSS via `/usr/bin/time -v`; results in `docs/benchmark-results.json`; 1,000-file corpus median peak RSS ~18 MiB). |
 | Migration recipes are NIST-informed guidance | Implemented | `playbooks/fips_203_mlkem.md`, `playbooks/fips_204_mldsa.md` |
 | "Verified NIST-compliant" or certified recipes | Not claimed | recipes are guidance, not a conformance certificate |
-| Auto-remediation / automated PR bot | Planned | not implemented |
+| Auto-remediation / automated PR bot (Enterprise tier) | Implemented | `src/dashboard/remediation.rs` + `github.rs`; `api.rs` `pr_remediation_create` requires `Tier::Enterprise`; integration test asserts viewer rejection (`tests/dashboard_tenant_isolation.rs`) |
 
 ## Dashboard and billing
 
