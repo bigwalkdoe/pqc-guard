@@ -84,6 +84,90 @@ pub async fn oidc_login(
     Ok(axum::response::Redirect::temporary(&auth_url))
 }
 
+/// Block private, loopback, link-local, reserved, and other non-public IP
+/// destinations so a tenant-configured issuer cannot be used for SSRF.
+fn is_blocked_ip(ip: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_multicast()
+                || v4.is_unspecified()
+                || o[0] == 0 // 0.0.0.0/8
+                || (o[0] == 100 && (64..=127).contains(&o[1])) // 100.64.0.0/10 CGNAT
+                || (o[0] == 192 && o[1] == 0 && (o[2] == 0 || o[2] == 2)) // 192.0.0.0/24, 192.0.2.0/24
+                || (o[0] == 198 && (o[1] == 18 || o[1] == 19)) // 198.18.0.0/15 benchmarking
+                || (o[0] == 203 && o[1] == 0 && o[2] == 113) // 203.0.113.0/24 documentation
+                || o[0] >= 240 // 240.0.0.0/4 reserved
+        }
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_blocked_ip(IpAddr::V4(v4));
+            }
+            let s = v6.segments();
+            v6.is_loopback()
+                || v6.is_multicast()
+                || v6.is_unspecified()
+                || (s[0] & 0xfe00) == 0xfc00 // fc00::/7 unique local
+                || (s[0] & 0xffc0) == 0xfe80 // fe80::/10 link-local
+                || s[0] == 0x2002 // 6to4
+                || (s[0] == 0x2001 && s[1] == 0x0db8) // 2001:db8::/32 documentation
+                || (s[0] == 0x2001 && s[1] == 0x0000) // 2001::/32 Teredo
+        }
+    }
+}
+
+/// Returns true when an issuer host points at a non-public destination, either
+/// literally (IP) or via DNS resolution. Unresolvable hosts are allowed here:
+/// they cannot receive the token exchange, and the request will fail.
+fn is_blocked_issuer_host(host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return is_blocked_ip(ip);
+    }
+    if host == "localhost"
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.ends_with(".internal")
+        || host.ends_with(".lan")
+        || host.ends_with(".home.arpa")
+        || host == "metadata.google.internal"
+        // Single-label hosts are almost always internal/resolver suffixes.
+        || (!host.is_empty() && !host.contains('.'))
+    {
+        return true;
+    }
+    match (std::net::ToSocketAddrs::to_socket_addrs)(&(host.as_str(), 443)) {
+        Ok(addrs) => !addrs.into_iter().all(|addr| match addr {
+            std::net::SocketAddr::V4(v4) => !is_blocked_ip(std::net::IpAddr::V4(*v4.ip())),
+            std::net::SocketAddr::V6(v6) => !is_blocked_ip(std::net::IpAddr::V6(*v6.ip())),
+        }),
+        Err(_) => false,
+    }
+}
+
+/// Validate a tenant-configured OIDC issuer before it is stored or used for a
+/// token exchange: HTTPS only, no embedded credentials, and no private or
+/// reserved destinations (SSRF protection).
+fn validate_issuer(issuer: &str) -> Result<reqwest::Url, StatusCode> {
+    let url = reqwest::Url::parse(issuer.trim()).map_err(|_| StatusCode::BAD_REQUEST)?;
+    if url.scheme() != "https" {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let host = url.host_str().ok_or(StatusCode::BAD_REQUEST)?;
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    if is_blocked_issuer_host(host) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    Ok(url)
+}
+
 /// Handle OIDC callback — validate state, then exchange the code for tokens.
 pub async fn oidc_callback(
     State(state): State<AppState>,
@@ -95,7 +179,16 @@ pub async fn oidc_callback(
         .get_sso_config(&org)
         .map_err(|_| StatusCode::NOT_FOUND)?;
 
-    let client = reqwest::Client::new();
+    // Defense in depth: reject stored issuers that would enable SSRF (for
+    // example configs created before issuer validation was introduced).
+    validate_issuer(&cfg.issuer)?;
+
+    let client = reqwest::Client::builder()
+        // Never follow redirects: a public IdP must not redirect the token
+        // exchange to an internal destination.
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let params = [
         ("grant_type", "authorization_code"),
         ("code", q.code.as_str()),
@@ -157,6 +250,8 @@ pub async fn configure_sso(
     {
         return Err(StatusCode::BAD_REQUEST);
     }
+    // Reject non-HTTPS or internal/reserved issuers before storing them.
+    validate_issuer(&config.issuer)?;
     state
         .storage
         .save_sso_config(&config)

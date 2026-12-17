@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex as StdMutex},
+    sync::{Arc, LazyLock, Mutex as StdMutex},
     time::Instant,
 };
 
@@ -615,7 +615,14 @@ async fn scan_container_diff(
     check_auth(&state, &headers)?;
     let findings = crate::scanner::container::scan_dockerfile(&body.dockerfile);
     let current = findings.len();
-    let org = body.org.clone().unwrap_or_else(|| "default".to_string());
+    // Derive the tenant from the credential when per-tenant tokens are configured.
+    // Request-supplied org values must never be able to read another tenant's
+    // baseline; only the global operator (or a single-tenant/loopback deployment)
+    // may name an org explicitly.
+    let org = match authenticated_org(&state, &headers)? {
+        Some(org) => org,
+        None => body.org.clone().unwrap_or_else(|| "default".to_string()),
+    };
     let baseline = if let Some(repo) = body.repo.as_deref() {
         state
             .storage
@@ -687,13 +694,21 @@ async fn set_tier(
     Json(body): Json<TierBody>,
 ) -> Result<StatusCode, StatusCode> {
     check_auth(&state, &headers)?;
-    require_admin(&state, &headers)?;
+    // Tier changes are privileged: tenant admins must not be able to grant
+    // themselves paid tiers (or otherwise edit billing state). Only the global
+    // operator may set tiers; changes for paying customers come from signed
+    // payment webhooks.
+    require_global_admin(&state, &headers)?;
     let org = authenticated_org(&state, &headers)?
         .or(body.org)
         .unwrap_or_else(|| "default".to_string());
+    let tier = body.tier.trim().to_ascii_lowercase();
+    if !matches!(tier.as_str(), "community" | "team" | "enterprise") {
+        return Err(StatusCode::BAD_REQUEST);
+    }
     state
         .storage
-        .set_org_tier(&org, &body.tier)
+        .set_org_tier(&org, &tier)
         .map(|_| StatusCode::NO_CONTENT)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
@@ -806,6 +821,62 @@ pub fn sign_evidence_pack(body: &[u8], secret: &str) -> String {
     sig.as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Minimum accepted length for a deployment-specific evidence signing secret.
+const MIN_EVIDENCE_SECRET_LEN: usize = 8;
+
+/// Publicly known / default secrets that must never be used to sign evidence.
+const WEAK_EVIDENCE_SECRETS: &[&str] = &[
+    "dev-evidence-secret",
+    "changeme",
+    "secret",
+    "password",
+    "development",
+    "dev",
+];
+
+/// Return the configured evidence-signing secret, failing closed when it is
+/// missing, too short, or still one of the publicly known defaults.
+///
+/// Evidence signatures must never be produced with a key that is public in the
+/// source tree, so callers that emit signed artifacts must use this and treat
+/// the error as a hard failure.
+pub fn evidence_signing_secret() -> Result<String, StatusCode> {
+    match std::env::var("EVIDENCE_SIGNING_SECRET") {
+        Ok(secret)
+            if secret.len() >= MIN_EVIDENCE_SECRET_LEN
+                && !WEAK_EVIDENCE_SECRETS.contains(&secret.as_str()) =>
+        {
+            Ok(secret)
+        }
+        _ => Err(StatusCode::INTERNAL_SERVER_ERROR),
+    }
+}
+
+/// Secret used by internal compliance assessment helpers.
+///
+/// When no strong secret is configured we sign with a random per-process key
+/// instead of a public constant: assessments remain deterministic within a
+/// process and are never forgeable with a publicly known key. HTTP evidence
+/// endpoints use [`evidence_signing_secret`] and fail closed instead.
+pub fn evidence_signing_secret_lenient() -> String {
+    if let Ok(secret) = std::env::var("EVIDENCE_SIGNING_SECRET") {
+        if secret.len() >= MIN_EVIDENCE_SECRET_LEN
+            && !WEAK_EVIDENCE_SECRETS.contains(&secret.as_str())
+        {
+            return secret;
+        }
+    }
+    static PROCESS_SECRET: LazyLock<String> = LazyLock::new(|| {
+        use ring::rand::SecureRandom;
+        let mut bytes = [0u8; 32];
+        ring::rand::SystemRandom::new()
+            .fill(&mut bytes)
+            .expect("OS RNG");
+        bytes.iter().map(|b| format!("{b:02x}")).collect()
+    });
+    PROCESS_SECRET.clone()
+}
+
 async fn compliance_evidence_pack(
     State(state): State<AppState>,
     Query(q): Query<OrgQuery>,
@@ -836,8 +907,7 @@ async fn compliance_evidence_pack(
         "reports": reports,
     });
     let body = serde_json::to_vec(&manifest).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let secret = std::env::var("EVIDENCE_SIGNING_SECRET")
-        .unwrap_or_else(|_| "dev-evidence-secret".to_string());
+    let secret = evidence_signing_secret()?;
     let signature = sign_evidence_pack(&body, &secret);
     manifest["signature"] = serde_json::json!(signature);
     manifest["signature_alg"] = serde_json::json!("hmac-sha256");
@@ -1003,6 +1073,9 @@ async fn pr_remediation_create(
     headers: axum::http::HeaderMap,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     check_auth(&state, &headers)?;
+    // Repository writes (branches, commits, pull requests) require a tenant
+    // admin; viewers must never be able to trigger writes with the service token.
+    require_admin(&state, &headers)?;
     let org = authenticated_org(&state, &headers)?
         .or(q.org)
         .unwrap_or_else(|| "default".to_string());

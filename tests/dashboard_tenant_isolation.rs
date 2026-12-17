@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
@@ -69,6 +70,34 @@ fn state_with_two_tenants() -> AppState {
         github_base_url: None,
         rate: Arc::new(Mutex::new((0, std::time::Instant::now()))),
     }
+}
+
+async fn send_raw(
+    app: axum::Router,
+    method: &str,
+    uri: &str,
+    token: Option<&str>,
+    body: Option<serde_json::Value>,
+) -> (StatusCode, axum::http::HeaderMap) {
+    let mut builder = Request::builder().method(method).uri(uri);
+    if let Some(token) = token {
+        builder = builder.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    let req = if let Some(body) = body {
+        builder
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::to_vec(&body).unwrap()))
+            .unwrap()
+    } else {
+        builder.body(Body::empty()).unwrap()
+    };
+    let response = app.oneshot(req).await.unwrap();
+    let status = response.status();
+    let headers = response.headers().clone();
+    let _ = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (status, headers)
 }
 
 async fn send(
@@ -411,8 +440,22 @@ async fn tenant_ingest_binds_org_to_token_not_body() {
     assert_eq!(repos[0]["org"], "tenant-a");
 }
 
+fn ensure_evidence_secret() {
+    // The compliance evidence endpoint requires a strong signing secret. Set a
+    // fixed test-only value so signed routes can be exercised; the fail-closed
+    // path without a secret is covered by tests/evidence_secret.rs in a clean
+    // process. This is a test process, so the global value is never unset.
+    unsafe {
+        std::env::set_var(
+            "EVIDENCE_SIGNING_SECRET",
+            "test-evidence-signing-secret-0123456789abcdef",
+        );
+    }
+}
+
 #[tokio::test]
 async fn tenant_cannot_access_other_tenant_data_routes() {
+    ensure_evidence_secret();
     let st = state_with_two_tenants();
     st.storage.set_org_tier("tenant-a", "team").unwrap();
     st.storage.set_org_tier("tenant-b", "team").unwrap();
@@ -657,17 +700,17 @@ async fn tenant_tier_routes_are_scoped() {
     let st = state_with_two_tenants();
     let app = router(st.clone());
 
-    // Tenant A sets own tier (admin role in test) - body org ignored.
-    let (status, _) = send(
-        app.clone(),
-        "POST",
-        "/api/tier",
-        Some("tok-a"),
-        Some(serde_json::json!({"org":"tenant-b","tier":"team"})),
-    )
-    .await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
-    // tenant-a became team, tenant-b not.
+    // Tenant admins cannot change their own or another org's billing tier.
+    for body in [
+        serde_json::json!({"org":"tenant-b","tier":"enterprise"}),
+        serde_json::json!({"org":"tenant-a","tier":"enterprise"}),
+        serde_json::json!({"org":"tenant-a","tier":"team"}),
+    ] {
+        let (status, _) = send(app.clone(), "POST", "/api/tier", Some("tok-a"), Some(body)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    }
+
+    // The global operator can still set a tier, and GET stays tenant-scoped.
     let (status, body) = send(
         app.clone(),
         "GET",
@@ -679,20 +722,207 @@ async fn tenant_tier_routes_are_scoped() {
     assert_eq!(status, StatusCode::OK);
     let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(v["org"], "tenant-a");
-    assert_eq!(v["tier"], "team");
+    assert_eq!(v["tier"], "community");
 
+    let (status, _) = send(
+        app.clone(),
+        "POST",
+        "/api/tier",
+        Some("global-admin"),
+        Some(serde_json::json!({"org":"tenant-a","tier":"enterprise"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    // A tenant token still sees its own org (now upgraded by the operator),
+    // never the org named in the query/body.
     let (status, body) = send(
         app.clone(),
         "GET",
-        "/api/tier?org=tenant-a",
-        Some("tok-b"),
+        "/api/tier?org=tenant-b",
+        Some("tok-a"),
         None,
     )
     .await;
     assert_eq!(status, StatusCode::OK);
     let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
-    assert_eq!(v["org"], "tenant-b");
-    assert_eq!(v["tier"], "community");
+    assert_eq!(v["org"], "tenant-a");
+    assert_eq!(v["tier"], "enterprise");
+
+    let (status, body) = send(
+        app.clone(),
+        "GET",
+        "/api/tier?org=tenant-a",
+        Some("global-admin"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(v["org"], "tenant-a");
+    assert_eq!(v["tier"], "enterprise");
+}
+
+#[tokio::test]
+async fn viewer_cannot_trigger_pr_remediation() {
+    let mut tenants = HashMap::new();
+    tenants.insert("admin-a".to_string(), "tenant-a".to_string());
+    tenants.insert("viewer-a".to_string(), "tenant-a".to_string());
+    let mut roles = HashMap::new();
+    roles.insert("admin-a".to_string(), "admin".to_string());
+    roles.insert("viewer-a".to_string(), "viewer".to_string());
+    let st = AppState {
+        storage: Arc::new(Storage::open_in_memory().unwrap()),
+        token: Some("global-admin".to_string()),
+        auth_required: true,
+        tenants: Arc::new(tenants),
+        tenant_roles: Arc::new(roles),
+        secure_cookies: false,
+        sso_states: Arc::new(Mutex::new(HashMap::new())),
+        webhook_url: None,
+        audit_log: None,
+        github_token: Some("ghp_test".to_string()),
+        github_base_url: Some("http://127.0.0.1:1".to_string()),
+        rate: Arc::new(Mutex::new((0, Instant::now()))),
+    };
+    st.storage.set_org_tier("tenant-a", "enterprise").unwrap();
+    st.storage
+        .insert_report("tenant-a", "svc", "a1", Some("main"), &report())
+        .unwrap();
+    let app = router(st);
+
+    // A viewer must never reach the GitHub write operations, even with an
+    // Enterprise tier and a valid-looking request.
+    let (status, _) = send(
+        app.clone(),
+        "POST",
+        "/api/repos/svc/pr-remediation?org=tenant-a",
+        Some("viewer-a"),
+        Some(serde_json::json!({"org": "tenant-a"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // A tenant admin still passes the role gate (fails later on the unreachable
+    // GitHub endpoint, not with 403).
+    let (status, _) = send(
+        app.clone(),
+        "POST",
+        "/api/repos/svc/pr-remediation?org=tenant-a",
+        Some("admin-a"),
+        Some(serde_json::json!({"org": "tenant-a"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+}
+
+#[tokio::test]
+async fn sso_issuer_rejects_unsafe_endpoints() {
+    let st = state_with_two_tenants();
+    let app = router(st.clone());
+
+    let configure = |issuer: &str| {
+        serde_json::json!({
+            "org": "tenant-a",
+            "provider": "oidc",
+            "issuer": issuer,
+            "client_id": "cid",
+            "client_secret": "csecret",
+            "redirect_uri": "https://app.example/cb",
+            "scopes": "openid"
+        })
+    };
+
+    for issuer in [
+        "http://idp.example.com",
+        "https://127.0.0.1",
+        "https://169.254.169.254",
+        "https://10.0.0.5",
+        "https://192.168.1.10",
+        "https://localhost",
+        "https://metadata.google.internal",
+        "https://user:pass@idp.example.com",
+    ] {
+        let (status, _) = send(
+            app.clone(),
+            "POST",
+            "/api/sso/configure",
+            Some("tok-a"),
+            Some(configure(issuer)),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::BAD_REQUEST,
+            "unsafe issuer should be rejected: {issuer}"
+        );
+    }
+
+    // A public, HTTPS issuer (unresolvable .invalid domain) is accepted.
+    let (status, _) = send(
+        app.clone(),
+        "POST",
+        "/api/sso/configure",
+        Some("tok-a"),
+        Some(configure("https://idp.invalid/realms/corp")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+}
+
+#[tokio::test]
+async fn sso_callback_rejects_unsafe_stored_issuer() {
+    let st = state_with_two_tenants();
+    // Simulate a config that predates issuer validation.
+    st.storage
+        .save_sso_config(&pqc_guard::dashboard::sso::SsoConfig {
+            org: "tenant-a".to_string(),
+            provider: "oidc".to_string(),
+            issuer: "https://127.0.0.1".to_string(),
+            client_id: "cid".to_string(),
+            client_secret: "csecret".to_string(),
+            redirect_uri: "https://app.example/cb".to_string(),
+            scopes: "openid".to_string(),
+        })
+        .unwrap();
+    let app = router(st.clone());
+
+    // Start a login to obtain a valid, tenant-bound state nonce.
+    let (status, headers) = send_raw(
+        app.clone(),
+        "GET",
+        "/api/sso/login?org=tenant-a",
+        Some("tok-a"),
+        None,
+    )
+    .await;
+    assert!(status.is_redirection(), "expected a redirect, got {status}");
+    let location = headers
+        .get(axum::http::header::LOCATION)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    let state = location
+        .split("state=")
+        .nth(1)
+        .unwrap()
+        .split('&')
+        .next()
+        .unwrap()
+        .to_string();
+
+    // The callback must refuse to POST the authorization code to the internal
+    // issuer instead of forwarding it.
+    let (status, _) = send(
+        app,
+        "GET",
+        &format!("/api/sso/callback?code=abc&state={state}"),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
@@ -814,14 +1044,20 @@ async fn viewer_role_cannot_perform_admin_actions() {
 async fn container_diff_is_scoped_to_tenant() {
     let st = state_with_two_tenants();
     let app = router(st.clone());
-    assert_eq!(
-        ingest(&app, "tok-a", "tenant-a", "svc", "c1").await,
-        StatusCode::CREATED
-    );
-    assert_eq!(
-        ingest(&app, "tok-b", "tenant-b", "svc", "b1").await,
-        StatusCode::CREATED
-    );
+    // Tenant-a's baseline has two findings, tenant-b's has one, so a
+    // cross-tenant baseline lookup is visible in the response.
+    st.storage
+        .insert_report(
+            "tenant-a",
+            "svc",
+            "a1",
+            Some("main"),
+            &report_with_findings(2),
+        )
+        .unwrap();
+    st.storage
+        .insert_report("tenant-b", "svc", "b1", Some("main"), &report())
+        .unwrap();
 
     let body =
         serde_json::json!({"dockerfile":"FROM ubuntu:latest\n","org":"tenant-b","repo":"svc"});
@@ -835,8 +1071,17 @@ async fn container_diff_is_scoped_to_tenant() {
     .await;
     assert_eq!(status, StatusCode::OK);
     let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    // tenant-a has 1 report for svc, so baseline comes from tenant-a's own repo (1 finding), not tenant-b's.
-    assert_eq!(v["baseline"], 1);
+    // Must use tenant-a's own baseline (2), not tenant-b's (1).
+    assert_eq!(v["baseline"], 2);
+    // The reported delta is relative to the authenticated tenant's baseline.
+    let current = v["current"].as_u64().unwrap();
+    assert_eq!(v["new_findings"], current.saturating_sub(2));
+}
+
+fn report_with_findings(n: usize) -> ScanReport {
+    let mut r = report();
+    r.findings = (0..n).map(|i| finding(&format!("f{i}"))).collect();
+    r
 }
 
 #[tokio::test]

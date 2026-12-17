@@ -16,7 +16,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::LazyLock;
 
-use crate::dashboard::api::{AppState, check_auth, sign_evidence_pack};
+use crate::dashboard::api::{
+    AppState, check_auth, evidence_signing_secret, evidence_signing_secret_lenient,
+    sign_evidence_pack,
+};
 use crate::dashboard::storage::ReportRow;
 
 /// Regulatory framework used for the assessment.
@@ -313,11 +316,13 @@ fn primitive_to_control_ids(framework: Framework, primitive: &str) -> BTreeSet<S
         .collect()
 }
 
-/// Assess an organization's compliance against a framework.
-pub fn assess_compliance(
+/// Assess an organization's compliance against a framework, signing the
+/// canonical report with an explicit secret.
+pub fn assess_compliance_with_secret(
     org: &str,
     framework: Framework,
     reports: &[ReportRow],
+    secret: &str,
 ) -> ComplianceReport {
     let mut finding_controls: HashMap<String, Vec<String>> = HashMap::new();
     let mut finding_repos: HashMap<String, String> = HashMap::new();
@@ -401,9 +406,7 @@ pub fn assess_compliance(
         "controls": controls,
     });
     let body = canonical.to_string();
-    let secret = std::env::var("EVIDENCE_SIGNING_SECRET")
-        .unwrap_or_else(|_| "dev-evidence-secret".to_string());
-    let signature = sign_evidence_pack(body.as_bytes(), &secret);
+    let signature = sign_evidence_pack(body.as_bytes(), secret);
 
     ComplianceReport {
         org: org.to_string(),
@@ -417,6 +420,31 @@ pub fn assess_compliance(
         signature,
         signature_alg: "hmac-sha256".to_string(),
     }
+}
+
+/// Assess compliance using the configured signing secret when it is valid,
+/// otherwise a random per-process key. HTTP evidence endpoints use
+/// [`assess_compliance_signed`] so they fail closed instead of falling back.
+pub fn assess_compliance(
+    org: &str,
+    framework: Framework,
+    reports: &[ReportRow],
+) -> ComplianceReport {
+    let secret = evidence_signing_secret_lenient();
+    assess_compliance_with_secret(org, framework, reports, &secret)
+}
+
+/// Build a signed compliance report for an HTTP response, failing closed when
+/// the deployment has no strong evidence-signing secret configured.
+pub fn assess_compliance_signed(
+    org: &str,
+    framework: Framework,
+    reports: &[ReportRow],
+) -> Result<ComplianceReport, StatusCode> {
+    let secret = evidence_signing_secret()?;
+    Ok(assess_compliance_with_secret(
+        org, framework, reports, &secret,
+    ))
 }
 
 /// List all controls for a framework, sorted by ID.
@@ -463,7 +491,7 @@ async fn framework_evidence_pack(
         .storage
         .org_aggregate(&org)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    Ok(Json(assess_compliance(&org, framework, &reports)))
+    Ok(Json(assess_compliance_signed(&org, framework, &reports)?))
 }
 
 fn authorize_framework_org(
