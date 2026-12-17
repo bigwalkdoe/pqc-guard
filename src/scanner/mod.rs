@@ -14,12 +14,14 @@ use std::os::unix::io::FromRawFd;
 
 pub mod binary;
 pub mod container;
+pub mod container_image;
 pub mod deps;
 pub mod engine;
 pub mod rules;
 pub mod secrets;
 pub mod tls_endpoint;
 
+use crate::scanner::container_image::scan_container_image;
 use engine::{Language, scan_with_parser};
 use rules::{Counts, CryptoFinding, QuantumRisk};
 
@@ -129,6 +131,101 @@ pub fn scan_directory(root: &Path) -> Result<ScanReport, ScanError> {
     scan_directory_with_limits(root, ScanLimits::from_env())
 }
 
+/// Scan a single file (e.g., container image tarball) and return a report.
+pub fn scan_single_file(path: &Path) -> Result<ScanReport, ScanError> {
+    let metadata = fs::metadata(path).map_err(|error| ScanError::Io(error.to_string()))?;
+    if !metadata.is_file() {
+        return Err(ScanError::NotADirectory(path.display().to_string()));
+    }
+    let path = &path
+        .canonicalize()
+        .map_err(|error| ScanError::Io(error.to_string()))?;
+
+    let limits = ScanLimits::from_env();
+    let started = std::time::Instant::now();
+    let deadline = started + limits.max_runtime;
+    let mut warnings = Vec::new();
+    let mut partial = false;
+    let mut findings = Vec::new();
+    let mut files_scanned = 0usize;
+    let mut files_skipped = 0usize;
+
+    let rel = path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    let safe_path = path.to_path_buf();
+
+    // Check if it's a container image
+    if is_container_image(path) {
+        if started >= deadline {
+            warnings.push("scan stopped: runtime budget reached".to_string());
+            partial = true;
+        } else {
+            match scan_container_image(&safe_path, &limits) {
+                Ok(container_result) => {
+                    findings.extend(container_result.findings);
+                    files_scanned += 1;
+                    for layer in &container_result.layers {
+                        if layer.packages.is_empty() {
+                            warnings.push(format!(
+                                "{}: layer {} ({}) had no package database (dpkg/rpm/apk)",
+                                rel,
+                                layer.layer_index,
+                                &layer.layer_digest[..19.min(layer.layer_digest.len())]
+                            ));
+                        }
+                    }
+                }
+                Err(reason) => {
+                    if reason.contains("manifest")
+                        || reason.contains("config")
+                        || reason.contains("OCI")
+                    {
+                        warnings.push(format!(
+                            "{}: skipped (not a valid OCI image tarball: {})",
+                            rel, reason
+                        ));
+                    } else {
+                        warnings.push(format!("{}: skipped ({})", rel, reason));
+                    }
+                    files_skipped += 1;
+                }
+            }
+        }
+    } else {
+        // Unsupported file type
+        warnings.push(format!("{}: skipped (unsupported file type)", rel));
+        files_skipped += 1;
+    }
+
+    if started > deadline {
+        warnings.push("scan exceeded runtime budget; findings are partial".to_string());
+        partial = true;
+    }
+
+    findings.sort_by(|a, b| {
+        a.file_path
+            .cmp(&b.file_path)
+            .then_with(|| a.line_start.cmp(&b.line_start))
+            .then_with(|| a.rule_id.cmp(&b.rule_id))
+    });
+    warnings.sort();
+
+    let counts = counts_for(&findings);
+    Ok(ScanReport {
+        root: path.parent().unwrap_or(path).to_string_lossy().to_string(),
+        files_scanned,
+        files_skipped,
+        findings,
+        warnings,
+        counts,
+        partial,
+        suppressed: Vec::new(),
+    })
+}
+
 /// Walk `root` with explicit resource limits. The walk is single-pass and read-only; files that
 /// exceed limits are reported in `warnings` and counted in `files_skipped`.
 pub fn scan_directory_with_limits(
@@ -152,6 +249,7 @@ pub fn scan_directory_with_limits(
     let mut cert_files: Vec<PathBuf> = Vec::new();
     let mut dep_files: Vec<PathBuf> = Vec::new();
     let mut binary_files: Vec<PathBuf> = Vec::new();
+    let mut container_files: Vec<PathBuf> = Vec::new();
     let mut discovered_bytes = 0u64;
     let mut files_scanned = 0usize;
     let mut files_skipped = 0usize;
@@ -191,7 +289,9 @@ pub fn scan_directory_with_limits(
             break;
         }
         discovered_bytes = discovered_bytes.saturating_add(len);
-        if Language::from_path(&path).is_some() {
+        if is_container_image(&path) {
+            container_files.push(path);
+        } else if Language::from_path(&path).is_some() {
             files.push(path);
         } else if is_cert_file(&path) {
             cert_files.push(path);
@@ -331,6 +431,58 @@ pub fn scan_directory_with_limits(
             }
             Err(reason) => {
                 warnings.push(format!("{rel}: skipped ({reason})"));
+                files_skipped += 1;
+            }
+        }
+    }
+
+    // Process container image files
+    for path in &container_files {
+        if Instant::now() >= deadline {
+            warnings.push(
+                "scan stopped before container image pass: runtime budget reached".to_string(),
+            );
+            partial = true;
+            break;
+        }
+        let rel = relative_path(root, path);
+        let safe_path = match ensure_within_root(root, path) {
+            Ok(p) => p,
+            Err(reason) => {
+                warnings.push(format!("{rel}: skipped ({reason})"));
+                files_skipped += 1;
+                continue;
+            }
+        };
+        match scan_container_image(&safe_path, &limits) {
+            Ok(container_result) => {
+                findings.extend(container_result.findings);
+                files_scanned += 1;
+                // Add warnings from container scan
+                for layer in &container_result.layers {
+                    if layer.packages.is_empty() {
+                        warnings.push(format!(
+                            "{}: layer {} ({}) had no package database (dpkg/rpm/apk)",
+                            rel,
+                            layer.layer_index,
+                            &layer.layer_digest[..19.min(layer.layer_digest.len())]
+                        ));
+                    }
+                }
+            }
+            Err(reason) => {
+                // If it's not a valid OCI tarball, skip with warning (not error)
+                if reason.contains("manifest")
+                    || reason.contains("config")
+                    || reason.contains("OCI")
+                {
+                    warnings.push(format!(
+                        "{}: skipped (not a valid OCI image tarball: {})",
+                        rel, reason
+                    ));
+                } else {
+                    warnings.push(format!("{}: skipped ({})", rel, reason));
+                }
                 files_skipped += 1;
             }
         }
@@ -839,6 +991,12 @@ fn is_cert_file(path: &Path) -> bool {
         path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()),
         Some(ext) if matches!(ext.as_str(), "pem" | "crt" | "cer" | "der")
     )
+}
+
+fn is_container_image(path: &Path) -> bool {
+    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let lower = file_name.to_ascii_lowercase();
+    lower.ends_with(".tar") || lower.ends_with(".tar.gz") || lower.ends_with(".tgz")
 }
 
 fn is_ignored_dir_name(name: &std::ffi::OsStr) -> bool {
