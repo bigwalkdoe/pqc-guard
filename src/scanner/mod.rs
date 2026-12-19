@@ -12,6 +12,7 @@ use x509_parser::public_key::PublicKey;
 #[cfg(unix)]
 use std::os::unix::io::FromRawFd;
 
+pub mod aggregate;
 pub mod binary;
 pub mod container;
 pub mod container_image;

@@ -6,6 +6,7 @@
 //! CycloneDX SBOMs.
 
 use crate::scanner::{CryptoFinding, QuantumRisk, ScanLimits};
+use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -13,7 +14,7 @@ use tar::Archive;
 use tempfile::TempDir;
 
 /// Result of scanning a container image tarball.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContainerScanResult {
     /// Identified base image, if detectable from manifest history.
     pub base_image: Option<BaseImageInfo>,
@@ -23,10 +24,12 @@ pub struct ContainerScanResult {
     pub findings: Vec<CryptoFinding>,
     /// Per-layer CycloneDX SBOMs (one per layer).
     pub sboms: Vec<CycloneDxBom>,
+    /// Total bytes of layer blobs inventoried, for budget accounting.
+    pub bytes_scanned: u64,
 }
 
 /// Information about the detected base image.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BaseImageInfo {
     /// Image name (e.g., "ubuntu").
     pub name: String,
@@ -37,7 +40,7 @@ pub struct BaseImageInfo {
 }
 
 /// Package inventory for a single layer.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayerPackages {
     /// Layer digest (sha256:...).
     pub layer_digest: String,
@@ -50,7 +53,7 @@ pub struct LayerPackages {
 }
 
 /// A single package found in a layer.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PackageInfo {
     /// Package name (e.g., "openssl").
     pub name: String,
@@ -61,7 +64,7 @@ pub struct PackageInfo {
 }
 
 /// Package manager type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PackageType {
     Dpkg,
     Rpm,
@@ -70,7 +73,7 @@ pub enum PackageType {
 }
 
 /// Minimal CycloneDX SBOM for a layer.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CycloneDxBom {
     /// Layer digest this SBOM describes.
     pub layer_digest: String,
@@ -141,6 +144,7 @@ const CLASSICAL_CRYPTO_PACKAGES: &[&str] = &[
 ];
 
 /// Where a container image comes from.
+#[derive(Debug, Clone)]
 pub enum ImageSource {
     Tarball(PathBuf),
     Layout(PathBuf),
@@ -220,6 +224,7 @@ fn scan_materialized(
 
     // Inventory packages for each layer
     let mut layers = Vec::new();
+    let mut bytes_scanned = 0u64;
     for (idx, layer_path) in layout.layer_paths.iter().enumerate() {
         let layer_digest = compute_layer_digest(layer_path)?;
         let base_image_hint = layout
@@ -230,6 +235,7 @@ fn scan_materialized(
             .and_then(|hist| hist.created_by().as_ref().cloned());
 
         let packages = inventory_layer(layer_path, limits)?;
+        bytes_scanned += std::fs::metadata(layer_path).map(|m| m.len()).unwrap_or(0);
 
         layers.push(LayerPackages {
             layer_digest,
@@ -250,6 +256,7 @@ fn scan_materialized(
         layers,
         findings,
         sboms,
+        bytes_scanned,
     })
 }
 
@@ -534,29 +541,43 @@ fn parse_dpkg_status(root: &Path) -> Result<Vec<PackageInfo>, String> {
     let reader = BufReader::new(file);
 
     let mut packages = Vec::new();
-    let mut current_pkg: Option<(String, String)> = None; // (name, version)
+    let mut current_name: Option<String> = None;
+    let mut current_version = String::new();
+    let mut installed = false;
 
     for line in reader.lines() {
         let line = line.map_err(|e| format!("Failed to read dpkg status line: {}", e))?;
-        if let Some(stripped) = line.strip_prefix("Package: ") {
-            current_pkg = Some((stripped.to_string(), String::new()));
-        } else if let Some(stripped) = line.strip_prefix("Version: ") {
-            if let Some((name, _)) = &current_pkg {
-                current_pkg = Some((name.clone(), stripped.to_string()));
-            }
-        } else if line.starts_with("Status: ") {
-            if let Some((name, version)) = current_pkg.take() {
-                // Only include installed packages
-                if line.contains("install ok installed") {
+        if line.is_empty() {
+            if installed {
+                if let Some(name) = current_name.take() {
                     packages.push(PackageInfo {
                         name,
-                        version,
+                        version: std::mem::take(&mut current_version),
                         pkg_type: PackageType::Dpkg,
                     });
                 }
             }
-        } else if line.is_empty() {
-            current_pkg = None;
+            current_name = None;
+            current_version.clear();
+            installed = false;
+        } else if let Some(stripped) = line.strip_prefix("Package: ") {
+            current_name = Some(stripped.to_string());
+        } else if let Some(stripped) = line.strip_prefix("Version: ") {
+            current_version = stripped.to_string();
+        } else if let Some(stripped) = line.strip_prefix("Status: ") {
+            // Only include installed packages
+            installed = stripped.contains("install ok installed");
+        }
+    }
+
+    // Flush a trailing stanza that has no terminating blank line.
+    if installed {
+        if let Some(name) = current_name.take() {
+            packages.push(PackageInfo {
+                name,
+                version: current_version,
+                pkg_type: PackageType::Dpkg,
+            });
         }
     }
 
@@ -728,20 +749,24 @@ fn sha256_hex(input: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn write_dpkg_layer() -> Vec<u8> {
+    pub(crate) fn write_dpkg_layer() -> Vec<u8> {
+        write_dpkg_layer_with_package("openssl")
+    }
+
+    pub(crate) fn write_dpkg_layer_with_package(name: &str) -> Vec<u8> {
         // tar containing var/lib/dpkg/status with one installed package
         let mut tar_bytes = Vec::new();
         let mut builder = tar::Builder::new(&mut tar_bytes);
-        let status = b"Package: openssl\nStatus: install ok installed\nVersion: 3.0.2\n\n";
+        let status = format!("Package: {name}\nStatus: install ok installed\nVersion: 3.0.2\n\n");
         let mut header = tar::Header::new_gnu();
         header.set_size(status.len() as u64);
         header.set_mode(0o644);
         header.set_cksum();
         builder
-            .append_data(&mut header, "var/lib/dpkg/status", &status[..])
+            .append_data(&mut header, "var/lib/dpkg/status", status.as_bytes())
             .unwrap();
         builder.finish().unwrap();
         drop(builder);
@@ -801,7 +826,7 @@ mod tests {
         assert!(packages.iter().any(|p| p.name == "openssl"), "{packages:?}");
     }
 
-    fn sha256_bytes(bytes: &[u8]) -> String {
+    pub(crate) fn sha256_bytes(bytes: &[u8]) -> String {
         use sha2::{Digest, Sha256};
         let mut hasher = Sha256::new();
         hasher.update(bytes);
@@ -929,8 +954,18 @@ mod tests {
         );
     }
 
-    /// Build an OCI layout under `root`; when `include_layer` is false the layer blob is omitted.
-    fn build_layout(root: &Path, include_layer: bool) -> PathBuf {
+    /// Build an OCI layout under `root/layout` from the given layer blobs.
+    /// When `include_layer` is false the layer blob is omitted (missing-blob error path).
+    pub(crate) fn build_layout(root: &Path, include_layer: bool) -> PathBuf {
+        build_layout_with_layers(root, &[write_dpkg_layer()], include_layer)
+    }
+
+    /// Build an OCI layout with the given layer blobs in order.
+    pub(crate) fn build_layout_with_layers(
+        root: &Path,
+        layers: &[Vec<u8>],
+        include_all: bool,
+    ) -> PathBuf {
         let layout = root.join("layout");
         std::fs::create_dir_all(layout.join("blobs/sha256")).unwrap();
         std::fs::write(
@@ -939,17 +974,21 @@ mod tests {
         )
         .unwrap();
 
-        let layer = write_dpkg_layer();
-        let layer_digest = sha256_bytes(&layer);
         let config = serde_json::json!({"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[]}});
         let config_bytes = serde_json::to_vec(&config).unwrap();
         let config_digest = sha256_bytes(&config_bytes);
 
+        let descriptors: Vec<_> = layers
+            .iter()
+            .map(|layer| {
+                serde_json::json!({"mediaType": "application/vnd.oci.image.layer.v1.tar", "digest": format!("sha256:{}", sha256_bytes(layer)), "size": layer.len()})
+            })
+            .collect();
         let manifest = serde_json::json!({
             "schemaVersion": 2,
             "mediaType": "application/vnd.oci.image.manifest.v1+json",
             "config": {"mediaType": "application/vnd.oci.image.config.v1+json", "digest": format!("sha256:{config_digest}"), "size": config_bytes.len()},
-            "layers": [{"mediaType": "application/vnd.oci.image.layer.v1.tar", "digest": format!("sha256:{layer_digest}"), "size": layer.len()}]
+            "layers": descriptors
         });
         let manifest_bytes = serde_json::to_vec(&manifest).unwrap();
         let manifest_digest = sha256_bytes(&manifest_bytes);
@@ -959,8 +998,11 @@ mod tests {
             &config_bytes,
         )
         .unwrap();
-        if include_layer {
-            std::fs::write(layout.join("blobs/sha256").join(&layer_digest), &layer).unwrap();
+        for layer in layers {
+            if include_all {
+                std::fs::write(layout.join("blobs/sha256").join(sha256_bytes(layer)), layer)
+                    .unwrap();
+            }
         }
         std::fs::write(
             layout.join("blobs/sha256").join(&manifest_digest),
@@ -1013,6 +1055,42 @@ mod tests {
         assert_eq!(report.files_scanned, 1);
         assert!(report.findings.iter().any(|f| f.primitive == "PKG-openssl"));
     }
+
+    #[test]
+    fn container_scan_reports_bytes_scanned() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = build_layout(dir.path(), true);
+        let source = resolve_source(&layout, None).unwrap();
+        let result = scan_container_image_source(&source, &ScanLimits::default()).unwrap();
+        assert_eq!(result.bytes_scanned, write_dpkg_layer().len() as u64);
+    }
+
+    #[test]
+    fn container_types_round_trip_json() {
+        let layer = LayerPackages {
+            layer_digest: "sha256:x".into(),
+            layer_index: 0,
+            packages: vec![PackageInfo {
+                name: "openssl".into(),
+                version: "3.0.2".into(),
+                pkg_type: PackageType::Dpkg,
+            }],
+            base_image_hint: Some("FROM ubuntu".into()),
+        };
+        let json = serde_json::to_string(&layer).unwrap();
+        let back: LayerPackages = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.packages[0].name, "openssl");
+        assert_eq!(back.packages[0].pkg_type, PackageType::Dpkg);
+
+        let base = BaseImageInfo {
+            name: "ubuntu".into(),
+            tag: Some("22.04".into()),
+            digest: None,
+        };
+        let back: BaseImageInfo =
+            serde_json::from_str(&serde_json::to_string(&base).unwrap()).unwrap();
+        assert_eq!(back.tag.as_deref(), Some("22.04"));
+    }
 }
 #[cfg(test)]
 mod resolve_tests {
@@ -1048,5 +1126,106 @@ mod resolve_tests {
         let plain = dir.path().join("plain.txt");
         std::fs::write(&plain, b"x").unwrap();
         assert!(resolve_source(&plain, None).is_err());
+    }
+}
+
+#[cfg(test)]
+mod aggregate_tests {
+    use super::*;
+    use crate::scanner::aggregate::expand_inputs;
+    use crate::scanner::container_image::tests::{
+        build_layout_with_layers, write_dpkg_layer_with_package,
+    };
+
+    fn dpkg_layer(name: &str) -> Vec<u8> {
+        write_dpkg_layer_with_package(name)
+    }
+
+    #[test]
+    fn expands_mixed_inputs_deduped_and_sorted() {
+        let dir = tempfile::tempdir().unwrap();
+        let tarball = dir.path().join("a.tar");
+        std::fs::write(&tarball, b"x").unwrap();
+        let layout_path = build_layout_with_layers(dir.path(), &[dpkg_layer("openssl")], true);
+        assert_eq!(layout_path, dir.path().join("layout"));
+        std::fs::write(dir.path().join("notes.txt"), b"x").unwrap();
+
+        let sources = expand_inputs(
+            &[dir.path().to_path_buf(), tarball.clone()],
+            &["nginx".to_string(), "nginx".to_string()],
+            &ScanLimits::default(),
+        )
+        .unwrap();
+        let keys: Vec<String> = sources
+            .iter()
+            .map(crate::scanner::aggregate::source_key)
+            .collect();
+        assert_eq!(
+            keys.len(),
+            3,
+            "duplicate nginx and stray notes.txt must not appear: {keys:?}"
+        );
+        assert!(keys.iter().any(|k| k.starts_with("tarball:")));
+        assert!(keys.iter().any(|k| k.starts_with("layout:")));
+        assert!(keys.iter().any(|k| k == "registry:library/nginx:latest"));
+    }
+
+    #[test]
+    fn missing_path_is_an_error() {
+        let err = expand_inputs(
+            &[PathBuf::from("/definitely/not/here")],
+            &[],
+            &ScanLimits::default(),
+        )
+        .unwrap_err();
+        assert!(err.contains("does not exist"), "{err}");
+    }
+
+    #[test]
+    fn failing_image_does_not_abort_the_rest() {
+        let dir = tempfile::tempdir().unwrap();
+        let bad =
+            build_layout_with_layers(&dir.path().join("bad"), &[dpkg_layer("openssl")], false);
+        let good =
+            build_layout_with_layers(&dir.path().join("good"), &[dpkg_layer("openssl")], true);
+        let sources = vec![ImageSource::Layout(bad), ImageSource::Layout(good)];
+        let report = crate::scanner::aggregate::scan_aggregate(&sources, &ScanLimits::default());
+        assert_eq!(report.totals.images_requested, 2);
+        assert_eq!(report.totals.images_scanned, 1);
+        assert_eq!(report.totals.images_failed, 1);
+        assert!(
+            report.images[0]
+                .error
+                .as_deref()
+                .unwrap_or("")
+                .contains("missing layer blob")
+        );
+        assert!(!report.partial);
+    }
+
+    #[test]
+    fn aggregate_budget_stops_later_images() {
+        let dir = tempfile::tempdir().unwrap();
+        let first =
+            build_layout_with_layers(&dir.path().join("first"), &[dpkg_layer("openssl")], true);
+        let second =
+            build_layout_with_layers(&dir.path().join("second"), &[dpkg_layer("openssl")], true);
+        let limits = ScanLimits {
+            max_total_bytes: dpkg_layer("openssl").len() as u64,
+            ..ScanLimits::default()
+        };
+        let report = crate::scanner::aggregate::scan_aggregate(
+            &[ImageSource::Layout(first), ImageSource::Layout(second)],
+            &limits,
+        );
+        assert_eq!(report.totals.images_scanned, 1);
+        assert!(report.partial);
+        assert!(
+            report.images[1]
+                .error
+                .as_deref()
+                .unwrap_or("")
+                .contains("budget")
+        );
     }
 }
