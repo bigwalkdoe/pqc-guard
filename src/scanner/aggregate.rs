@@ -322,3 +322,35 @@ pub fn render_table(report: &AggregateReport) -> String {
     ));
     output
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scanner::container_image::ImageSource;
+    use crate::scanner::container_image::tests::{
+        build_layout_with_layers, sha256_bytes, write_dpkg_layer, write_dpkg_layer_with_package,
+    };
+
+    #[test]
+    fn shared_layers_only_lists_layers_in_multiple_images() {
+        let common = write_dpkg_layer();
+        let unique = write_dpkg_layer_with_package("bash");
+        let dir = tempfile::tempdir().unwrap();
+        let a = build_layout_with_layers(&dir.path().join("a"), &[common.clone(), unique], true);
+        let b =
+            build_layout_with_layers(&dir.path().join("b"), std::slice::from_ref(&common), true);
+        let report = scan_aggregate(
+            &[ImageSource::Layout(a), ImageSource::Layout(b)],
+            &ScanLimits::default(),
+        );
+        assert_eq!(report.shared_layers.len(), 1);
+        let shared = &report.shared_layers[0];
+        assert_eq!(
+            shared.layer_digest,
+            format!("sha256:{}", sha256_bytes(&common))
+        );
+        assert_eq!(shared.images.len(), 2);
+        assert!(shared.packages.iter().any(|p| p.starts_with("openssl")));
+        assert_eq!(report.totals.shared_layers, 1);
+    }
+}
