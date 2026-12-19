@@ -37,7 +37,6 @@ jobs:
             -f ref='${{ github.sha }}' \
             -f environment='production' \
             -f description='Fly.io production deployment' \
-            -F required_contexts[]='[]' \
             --jq '.id')
           echo "deployment_id=$deployment_id" >> "$GITHUB_OUTPUT"
 
@@ -88,8 +87,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment_id }}
         run: |
-          gh api --method POST \
-            repos/${{ github.repository }}/deployments/$DEPLOYMENT_ID/statuses \
-            -f state='failure' \
-            -f environment_url='https://pqc-guard.fly.dev/' \
-            -f description='Fly.io production deployment failed'
+          if [ -n "$DEPLOYMENT_ID" ]; then
+            gh api --method POST \
+              repos/${{ github.repository }}/deployments/$DEPLOYMENT_ID/statuses \
+              -f state='failure' \
+              -f environment_url='https://pqc-guard.fly.dev/' \
+              -f description='Fly.io production deployment failed'
+          fi
