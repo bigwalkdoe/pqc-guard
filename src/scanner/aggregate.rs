@@ -478,6 +478,22 @@ mod tests {
     }
 
     #[test]
+    fn table_lists_each_image_and_shared_layers() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = build_layout(&dir.path().join("a"), true);
+        let b = build_layout(&dir.path().join("b"), true);
+        let report = scan_aggregate(
+            &[ImageSource::Layout(a), ImageSource::Layout(b)],
+            &ScanLimits::default(),
+        );
+        let table = render_table(&report);
+        assert!(table.contains("IMAGE"), "{table}");
+        assert!(table.contains("ok"), "{table}");
+        assert!(table.contains("shared layers: 1"), "{table}");
+        assert!(table.contains("2 images (2 scanned, 0 failed)"), "{table}");
+    }
+
+    #[test]
     fn merged_cbom_is_deterministic_across_input_order() {
         let dir = tempfile::tempdir().unwrap();
         let a = build_layout(&dir.path().join("a"), true);

@@ -36,6 +36,8 @@ enum Commands {
     Dashboard(DashboardArgs),
     /// Scan a TLS endpoint's certificate for classical crypto.
     ScanTls(ScanTlsArgs),
+    /// Scan many container images under one shared budget.
+    Aggregate(AggregateArgs),
 }
 
 #[derive(Debug, Args)]
@@ -139,6 +141,24 @@ struct ScanTlsArgs {
     tls_version: Option<String>,
 }
 
+#[derive(Debug, Args)]
+struct AggregateArgs {
+    /// Files, directories, or OCI layout directories to aggregate.
+    paths: Vec<PathBuf>,
+    /// Container image reference to pull (repeatable).
+    #[arg(long)]
+    image: Vec<String>,
+    /// Output format.
+    #[arg(long, value_enum, default_value_t = Format::Table)]
+    format: Format,
+    /// Write output to a file instead of stdout.
+    #[arg(long)]
+    output: Option<PathBuf>,
+    /// Exit non-zero when findings match this threshold.
+    #[arg(long, value_enum, default_value_t = FailOn::Never)]
+    fail_on: FailOn,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum Format {
     Table,
@@ -182,10 +202,56 @@ fn run() -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Commands::ScanTls(args) => run_scan_tls(args),
+        Commands::Aggregate(args) => run_aggregate(args),
         Commands::Dashboard(args) => match args.command {
             DashboardCommands::Ingest(a) => run_ingest(a),
         },
     }
+}
+
+fn run_aggregate(args: AggregateArgs) -> Result<ExitCode> {
+    let limits = pqc_guard::scanner::ScanLimits::from_env();
+    let sources = pqc_guard::scanner::aggregate::expand_inputs(&args.paths, &args.image, &limits)
+        .map_err(pqc_guard::scanner::ScanError::Io)?;
+    if sources.is_empty() {
+        anyhow::bail!("no image sources given");
+    }
+    let report = pqc_guard::scanner::aggregate::scan_aggregate(&sources, &limits);
+    for warning in &report.warnings {
+        eprintln!("warning: {warning}");
+    }
+
+    let rendered = match args.format {
+        Format::Table => pqc_guard::scanner::aggregate::render_table(&report),
+        Format::Json => serde_json::to_string_pretty(&report)?,
+        Format::Cyclonedx => serde_json::to_string_pretty(
+            &pqc_guard::scanner::aggregate::to_merged_cbom(&report, timestamp_now()),
+        )?,
+        Format::Sarif => anyhow::bail!("sarif is not supported for aggregate"),
+    };
+
+    match args.output {
+        Some(path) => fs::write(path, format!("{rendered}\n"))?,
+        None => println!("{rendered}"),
+    }
+
+    if report.partial && args.fail_on != FailOn::Never {
+        eprintln!(
+            "error: aggregate run is partial: shared budget exhausted; increase the resource limits and rescan"
+        );
+        return Ok(ExitCode::from(2));
+    }
+
+    let should_fail = match args.fail_on {
+        FailOn::Never => false,
+        FailOn::Critical => report.totals.critical > 0,
+        FailOn::Any => report.totals.findings > 0,
+    };
+    Ok(if should_fail {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    })
 }
 
 fn run_scan(args: ScanArgs) -> Result<ExitCode> {
