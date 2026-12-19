@@ -109,6 +109,9 @@ pqc-guard scan . --format sarif --output pqc-guard.sarif
 # CI gate (fail only on new findings)
 pqc-guard ci . --baseline .github/pqc-baseline.json
 
+# Aggregate many container images under one shared budget (deduplicates shared layers, merged CycloneDX SBOM with provenance)
+pqc-guard aggregate ./images --format table
+
 # Probe a live TLS endpoint
 pqc-guard scan-tls example.com:443 --format json
 
