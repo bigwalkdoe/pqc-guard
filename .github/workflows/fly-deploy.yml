@@ -33,11 +33,18 @@ jobs:
         run: |
           deployment_id=$(gh api \
             --method POST \
+            --header 'Accept: application/vnd.github+json' \
             repos/${{ github.repository }}/deployments \
-            -f ref='${{ github.sha }}' \
-            -f environment='production' \
-            -f description='Fly.io production deployment' \
-            --jq '.id')
+            --input - \
+            --jq '.id' <<JSON
+          {
+            "ref": "${{ github.sha }}",
+            "environment": "production",
+            "description": "Fly.io production deployment",
+            "required_contexts": []
+          }
+          JSON
+          )
           echo "deployment_id=$deployment_id" >> "$GITHUB_OUTPUT"
 
       - name: Mark deployment in progress
