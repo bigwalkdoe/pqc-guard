@@ -83,7 +83,7 @@ contractually offered.
 | Air-gapped / VPC self-hosted packaging | Yes | Yes | Yes |
 | SAML SSO + RBAC | No | No | Yes |
 
-Roadmap (v0.7–v1.0): SAML IdP conformance matrix, runtime/container scanning, org-wide CBOM aggregation, published MSA/DPA/SLA templates. Compliance evidence packs, automated PR remediation (opens pull requests via GitHub, Enterprise tier) and nonce-bound, audience-checked SAML login are already shipped in the optional dashboard.
+Shipped (v0.7): `pqc-guard aggregate` CLI scans many container images under one shared budget, deduplicates shared layers, and emits a merged CycloneDX 1.6 SBOM with provenance. Roadmap (v0.7–v1.0): SAML IdP conformance matrix, runtime/container scanning, org-wide CBOM aggregation, published MSA/DPA/SLA templates. Compliance evidence packs, automated PR remediation (opens pull requests via GitHub, Enterprise tier) and nonce-bound, audience-checked SAML login are already shipped in the optional dashboard.
 
 ## Section 5 — FAQ
 
