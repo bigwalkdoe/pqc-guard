@@ -541,29 +541,43 @@ fn parse_dpkg_status(root: &Path) -> Result<Vec<PackageInfo>, String> {
     let reader = BufReader::new(file);
 
     let mut packages = Vec::new();
-    let mut current_pkg: Option<(String, String)> = None; // (name, version)
+    let mut current_name: Option<String> = None;
+    let mut current_version = String::new();
+    let mut installed = false;
 
     for line in reader.lines() {
         let line = line.map_err(|e| format!("Failed to read dpkg status line: {}", e))?;
-        if let Some(stripped) = line.strip_prefix("Package: ") {
-            current_pkg = Some((stripped.to_string(), String::new()));
-        } else if let Some(stripped) = line.strip_prefix("Version: ") {
-            if let Some((name, _)) = &current_pkg {
-                current_pkg = Some((name.clone(), stripped.to_string()));
-            }
-        } else if line.starts_with("Status: ") {
-            if let Some((name, version)) = current_pkg.take() {
-                // Only include installed packages
-                if line.contains("install ok installed") {
+        if line.is_empty() {
+            if installed {
+                if let Some(name) = current_name.take() {
                     packages.push(PackageInfo {
                         name,
-                        version,
+                        version: std::mem::take(&mut current_version),
                         pkg_type: PackageType::Dpkg,
                     });
                 }
             }
-        } else if line.is_empty() {
-            current_pkg = None;
+            current_name = None;
+            current_version.clear();
+            installed = false;
+        } else if let Some(stripped) = line.strip_prefix("Package: ") {
+            current_name = Some(stripped.to_string());
+        } else if let Some(stripped) = line.strip_prefix("Version: ") {
+            current_version = stripped.to_string();
+        } else if let Some(stripped) = line.strip_prefix("Status: ") {
+            // Only include installed packages
+            installed = stripped.contains("install ok installed");
+        }
+    }
+
+    // Flush a trailing stanza that has no terminating blank line.
+    if installed {
+        if let Some(name) = current_name.take() {
+            packages.push(PackageInfo {
+                name,
+                version: current_version,
+                pkg_type: PackageType::Dpkg,
+            });
         }
     }
 

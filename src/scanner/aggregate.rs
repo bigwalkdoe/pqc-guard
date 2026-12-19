@@ -4,9 +4,12 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use uuid::Uuid;
 
-use crate::scanner::container_image::{BaseImageInfo, ImageSource, LayerPackages};
+use crate::scanner::container_image::{BaseImageInfo, ImageSource, LayerPackages, PackageType};
 use crate::scanner::{CryptoFinding, QuantumRisk, ScanLimits};
 
 /// One image's scan result. On failure `error` is set and the other fields are empty.
@@ -293,6 +296,83 @@ pub fn shared_layers(images: &[ImageScan]) -> Vec<SharedLayer> {
         .collect()
 }
 
+/// Build one merged CycloneDX 1.6 SBOM over every scanned image, with per-component
+/// provenance listing the images and layers that contain each package.
+pub fn to_merged_cbom(report: &AggregateReport, timestamp: DateTime<Utc>) -> Value {
+    use std::collections::{BTreeMap, BTreeSet};
+
+    type ProvenanceSets = (BTreeSet<String>, BTreeSet<String>);
+    let mut packages: BTreeMap<(String, String, String), ProvenanceSets> = BTreeMap::new();
+    for image in &report.images {
+        for layer in &image.layers {
+            for package in &layer.packages {
+                let key = (
+                    pkg_type_label(package.pkg_type).to_string(),
+                    package.name.clone(),
+                    package.version.clone(),
+                );
+                let entry = packages.entry(key).or_default();
+                entry.0.insert(image.reference.clone());
+                entry.1.insert(layer.layer_digest.clone());
+            }
+        }
+    }
+
+    let mut components: Vec<Value> = packages
+        .into_iter()
+        .map(|((pkg_type, name, version), (images, layers))| {
+            let bom_ref = format!("pkg:{pkg_type}/{name}@{version}");
+            json!({
+                "type": "library",
+                "bom-ref": bom_ref,
+                "name": name,
+                "version": version,
+                "purl": bom_ref,
+                "properties": [
+                    { "name": "pqc-guard:images", "value": images.into_iter().collect::<Vec<_>>().join(",") },
+                    { "name": "pqc-guard:layers", "value": layers.into_iter().collect::<Vec<_>>().join(",") }
+                ]
+            })
+        })
+        .collect();
+    components.sort_by(|a, b| {
+        a["bom-ref"]
+            .as_str()
+            .unwrap_or_default()
+            .cmp(b["bom-ref"].as_str().unwrap_or_default())
+    });
+
+    let bom_refs: Vec<&str> = components
+        .iter()
+        .filter_map(|component| component["bom-ref"].as_str())
+        .collect();
+    let serial = Uuid::new_v5(&Uuid::NAMESPACE_URL, bom_refs.join("\n").as_bytes());
+
+    json!({
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "serialNumber": format!("urn:uuid:{serial}"),
+        "version": 1,
+        "metadata": {
+            "timestamp": timestamp.to_rfc3339_opts(SecondsFormat::Secs, true),
+            "component": {
+                "type": "application",
+                "name": "pqc-guard-aggregate"
+            }
+        },
+        "components": components
+    })
+}
+
+fn pkg_type_label(pkg_type: PackageType) -> &'static str {
+    match pkg_type {
+        PackageType::Dpkg => "deb",
+        PackageType::Rpm => "rpm",
+        PackageType::Apk => "apk",
+        PackageType::Other => "generic",
+    }
+}
+
 /// Render an aggregate report as a compact table.
 pub fn render_table(report: &AggregateReport) -> String {
     let mut output = String::from("IMAGE STATUS FINDINGS ERROR\n");
@@ -328,7 +408,8 @@ mod tests {
     use super::*;
     use crate::scanner::container_image::ImageSource;
     use crate::scanner::container_image::tests::{
-        build_layout_with_layers, sha256_bytes, write_dpkg_layer, write_dpkg_layer_with_package,
+        build_layout, build_layout_with_layers, sha256_bytes, write_dpkg_layer,
+        write_dpkg_layer_with_package,
     };
 
     #[test]
@@ -352,5 +433,67 @@ mod tests {
         assert_eq!(shared.images.len(), 2);
         assert!(shared.packages.iter().any(|p| p.starts_with("openssl")));
         assert_eq!(report.totals.shared_layers, 1);
+    }
+
+    #[test]
+    fn merged_cbom_has_unique_components_with_provenance() {
+        let layer = write_dpkg_layer();
+        let dir = tempfile::tempdir().unwrap();
+        let a = build_layout_with_layers(&dir.path().join("a"), std::slice::from_ref(&layer), true);
+        let b = build_layout_with_layers(&dir.path().join("b"), std::slice::from_ref(&layer), true);
+        let report = scan_aggregate(
+            &[ImageSource::Layout(a), ImageSource::Layout(b)],
+            &ScanLimits::default(),
+        );
+        let bom = to_merged_cbom(&report, chrono::DateTime::from_timestamp(0, 0).unwrap());
+        let components = bom["components"].as_array().unwrap();
+        assert_eq!(
+            components.len(),
+            1,
+            "same package must appear once: {components:?}"
+        );
+        let component = &components[0];
+        assert_eq!(component["type"], "library");
+        assert_eq!(component["bom-ref"], "pkg:deb/openssl@3.0.2");
+        let props = component["properties"].as_array().unwrap();
+        let images = props
+            .iter()
+            .find(|p| p["name"] == "pqc-guard:images")
+            .unwrap()["value"]
+            .as_str()
+            .unwrap();
+        assert!(images.contains("layout:"), "{images}");
+        assert!(images.contains(','), "both images must be listed: {images}");
+        let layers = props
+            .iter()
+            .find(|p| p["name"] == "pqc-guard:layers")
+            .unwrap()["value"]
+            .as_str()
+            .unwrap();
+        assert!(
+            layers.contains(&format!("sha256:{}", sha256_bytes(&layer))),
+            "{layers}"
+        );
+        assert_eq!(bom["metadata"]["component"]["name"], "pqc-guard-aggregate");
+    }
+
+    #[test]
+    fn merged_cbom_is_deterministic_across_input_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = build_layout(&dir.path().join("a"), true);
+        let b = build_layout(&dir.path().join("b"), true);
+        let ts = chrono::DateTime::from_timestamp(0, 0).unwrap();
+        let first = scan_aggregate(
+            &[
+                ImageSource::Layout(a.clone()),
+                ImageSource::Layout(b.clone()),
+            ],
+            &ScanLimits::default(),
+        );
+        let second = scan_aggregate(
+            &[ImageSource::Layout(b), ImageSource::Layout(a)],
+            &ScanLimits::default(),
+        );
+        assert_eq!(to_merged_cbom(&first, ts), to_merged_cbom(&second, ts));
     }
 }
