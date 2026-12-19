@@ -36,6 +36,7 @@ website and README.
 | Artifact-bound SPDX SBOM | Implemented | `scripts/bind-sbom.py`, `scripts/test_release_verification.py`; v0.7.0 SBOMs bind the archive SHA-256 (`docs/release-evidence-v0.7.0.md`) |
 | Version consistency | Implemented | `scripts/check-version-consistency.sh` in CI |
 | GitLab CI integration | Implemented | `.gitlab/ci/components/pqc-guard/component.yml` (reusable component) and `.gitlab-ci.yml.template` (standalone template); downloads release binary or builds from source, runs scan, emits SARIF, uploads to GitLab SAST report and artifacts; gated by baseline or fail-on threshold |
+| pqc-guard aggregate CLI | Implemented | `src/scanner/aggregate.rs`, `src/main.rs`; `cargo test --offline` (65 tests pass); `cargo clippy --all-targets -- -D warnings`; `./scripts/check-version-consistency.sh` |
 | Automated PR remediation bot (Enterprise tier) | Implemented | `src/dashboard/remediation.rs` (conservative transforms), `src/dashboard/github.rs` (branch/commit/PR via GitHub API), `src/dashboard/api.rs` `pr_remediation_create` gated by `billing::require_min_tier(Enterprise)`; opens a real pull request from a `pqc-bot/*` branch. `tests/dashboard_tenant_isolation.rs` asserts viewers cannot trigger it. |
 | Compliance export (NIST/FedRAMP/DORA/NIS2) | Implemented | `src/dashboard/compliance.rs`; signed framework control assessments via `/api/compliance/:framework/evidence-pack`; 10 tests in `tests/compliance.rs` |
 | SOC 2 / ISO 27001 certification | Not certified | no audit report; not claimed |

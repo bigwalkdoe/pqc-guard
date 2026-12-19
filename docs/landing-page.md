@@ -44,6 +44,9 @@ pqc-guard turns a manual inventory into a reproducible record.
 - **Baseline diffing.** `pqc-guard ci --baseline` fails only on new findings.
 - **TLS endpoint probe.** Reports negotiated version, cipher and key-exchange group, and an
   explicit indeterminate state when the group is not exposed.
+- **pqc-guard aggregate CLI.** Scans many container images under one shared budget,
+  produces per-image results, shared-layer deduplication, and a merged CycloneDX 1.6 SBOM
+  with provenance (`pqc-guard aggregate [PATHS]... [--image REF]... [--format table|json|cyclonedx]`).
 - **Optional self-hosted dashboard.** Token-scoped tenant isolation, drift tracking and
   webhook alerts; OIDC SSO (GA).
 

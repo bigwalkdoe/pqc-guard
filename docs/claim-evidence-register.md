@@ -35,6 +35,7 @@ Last reviewed: 2026-12-18, scanner `0.7.0` (v0.7.0 release run 50140105220 succe
 | Baseline diff and `ci --baseline` gate | Implemented | `src/baseline.rs`; `tests/baseline.rs`; partial-coverage rejection in `tests/cli.rs` |
 | GitHub Action | Implemented | `action.yml`; pinned by full commit SHA in README |
 | GitLab CI integration | Implemented | `.gitlab/ci/components/pqc-guard/component.yml` (GitLab CI component) and `.gitlab-ci.yml.template` (standalone); downloads release binary or builds from source, runs scan, emits SARIF, uploads to GitLab SAST report and artifacts; gated by baseline or fail-on threshold |
+| pqc-guard aggregate CLI | Implemented | `src/scanner/aggregate.rs`, `src/main.rs`; `cargo test --offline` (65 tests pass); `cargo clippy --all-targets -- -D warnings`; `./scripts/check-version-consistency.sh` |
 
 ## MCP
 
