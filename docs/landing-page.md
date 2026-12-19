@@ -32,7 +32,7 @@ pqc-guard scans your source tree and tells you exactly where classical cryptogra
   not a conformance certification.
 - **Secret scanning.** Gitleaks-style detection of AWS keys, GitHub tokens, private keys,
   JWTs and hardcoded passwords, with values redacted in every export.
-- **Free and open source.** Apache-2.0 / MIT. No sign-up, no API key, no telemetry.
+- **Free to evaluate.** Proprietary license; commercial use requires a key. No sign-up, no API key, no telemetry.
 
 ## Section 2 — For security leaders
 
@@ -108,6 +108,6 @@ Yes. The Community Edition is free and includes single-repo CI gating. No sign-u
 pqc-guard — Post-quantum crypto, found and fixed.
 GitHub · Docs · Book a demo
 
-Apache-2.0 / MIT licensed. © 2026.
+Proprietary licensed. © 2026.
 EOF
 echo done

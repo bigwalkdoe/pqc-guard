@@ -4,6 +4,7 @@ version = "0.7.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Deterministic Post-Quantum Cryptography scanner and MCP remediation server"
+license = "Proprietary"
 
 [features]
 default = []

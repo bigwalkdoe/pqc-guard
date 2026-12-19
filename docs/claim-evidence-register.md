@@ -92,7 +92,7 @@ Last reviewed: 2026-12-18, scanner `0.7.0` (v0.7.0 release run 50140105220 succe
 | MSA, DPA, SLA, named security contact | Planned | templates not shipped; do not present as included |
 | Team/Enterprise pricing and trials | Planned | dashboard billing exists, but no published trial or contract terms |
 | Testimonial / customer outcome | Not claimed | no attributable customer quote; removed from landing copy |
-| Apache-2.0 / MIT license | Implemented | `LICENSE-MIT`, `LICENSE-APACHE`, `Cargo.toml` |
+| Proprietary license | Implemented | `LICENSE`, `Cargo.toml` |
 
 ## Review process
 

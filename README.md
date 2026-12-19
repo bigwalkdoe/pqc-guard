@@ -4,7 +4,7 @@
 
 **Deterministic scanner for quantum-vulnerable cryptography and secrets in Go, Python, Rust, Java, and C++.**
 
-[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![License](https://img.shields.io/badge/License-Proprietary-blue.svg)](#license)
 [![Version](https://img.shields.io/badge/version-0.7.0-0ea5e9?style=flat-square)](Cargo.toml)
 
 [Quickstart](#quickstart) • [MCP Setup](#mcp-server-setup) • [Usage](#usage) • [Development](#development)
@@ -22,7 +22,7 @@ NIST deprecated RSA, ECDSA, and DH. The migration to ML-KEM and ML-DSA is inevit
 - **Drop-in CI gate.** `pqc-guard ci --baseline` blocks new RSA/ECC without breaking the build on legacy debt.
 - **IDE MCP server.** `pqc-guard mcp` inside Cursor/Claude Code/Windsurf for inline FIPS playbooks.
 - **Secret scanning.** Gitleaks-style detection of AWS keys, GitHub tokens, private keys, JWTs, and hardcoded passwords.
-- **Free forever.** Apache 2.0 / MIT. No sign-up, no API key, no telemetry.
+- **Free to evaluate.** Proprietary license; commercial use requires a key. No sign-up, no API key, no telemetry.
 
 ---
 
@@ -205,9 +205,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT OR Apache-2.0 (see [LICENSE-MIT](LICENSE-MIT))
+Proprietary. Copyright (c) 2026 bigwalkdoe. All rights reserved.
+No use, copy, modify, distribute, or sublicense rights are granted except
+under a commercial license agreement. Commercial licenses:
+https://arcvanti-devtools.fly.dev/catalog/
 
-## License
+## Commercial License
 
-Free to use locally. For supported/licensed use, get a license at [Arcvanti Devtools](https://arcvanti-devtools.fly.dev/catalog/) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
+Evaluate locally. For supported/production use, get a commercial license at [Arcvanti Devtools](https://arcvanti-devtools.fly.dev/catalog/) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
+
 # GitLab CI integration - trigger CI
