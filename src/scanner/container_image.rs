@@ -144,6 +144,7 @@ const CLASSICAL_CRYPTO_PACKAGES: &[&str] = &[
 ];
 
 /// Where a container image comes from.
+#[derive(Debug, Clone)]
 pub enum ImageSource {
     Tarball(PathBuf),
     Layout(PathBuf),
@@ -734,20 +735,24 @@ fn sha256_hex(input: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn write_dpkg_layer() -> Vec<u8> {
+    pub(crate) fn write_dpkg_layer() -> Vec<u8> {
+        write_dpkg_layer_with_package("openssl")
+    }
+
+    pub(crate) fn write_dpkg_layer_with_package(name: &str) -> Vec<u8> {
         // tar containing var/lib/dpkg/status with one installed package
         let mut tar_bytes = Vec::new();
         let mut builder = tar::Builder::new(&mut tar_bytes);
-        let status = b"Package: openssl\nStatus: install ok installed\nVersion: 3.0.2\n\n";
+        let status = format!("Package: {name}\nStatus: install ok installed\nVersion: 3.0.2\n\n");
         let mut header = tar::Header::new_gnu();
         header.set_size(status.len() as u64);
         header.set_mode(0o644);
         header.set_cksum();
         builder
-            .append_data(&mut header, "var/lib/dpkg/status", &status[..])
+            .append_data(&mut header, "var/lib/dpkg/status", status.as_bytes())
             .unwrap();
         builder.finish().unwrap();
         drop(builder);
@@ -807,7 +812,7 @@ mod tests {
         assert!(packages.iter().any(|p| p.name == "openssl"), "{packages:?}");
     }
 
-    fn sha256_bytes(bytes: &[u8]) -> String {
+    pub(crate) fn sha256_bytes(bytes: &[u8]) -> String {
         use sha2::{Digest, Sha256};
         let mut hasher = Sha256::new();
         hasher.update(bytes);
@@ -935,8 +940,18 @@ mod tests {
         );
     }
 
-    /// Build an OCI layout under `root`; when `include_layer` is false the layer blob is omitted.
-    fn build_layout(root: &Path, include_layer: bool) -> PathBuf {
+    /// Build an OCI layout under `root/layout` from the given layer blobs.
+    /// When `include_layer` is false the layer blob is omitted (missing-blob error path).
+    pub(crate) fn build_layout(root: &Path, include_layer: bool) -> PathBuf {
+        build_layout_with_layers(root, &[write_dpkg_layer()], include_layer)
+    }
+
+    /// Build an OCI layout with the given layer blobs in order.
+    pub(crate) fn build_layout_with_layers(
+        root: &Path,
+        layers: &[Vec<u8>],
+        include_all: bool,
+    ) -> PathBuf {
         let layout = root.join("layout");
         std::fs::create_dir_all(layout.join("blobs/sha256")).unwrap();
         std::fs::write(
@@ -945,17 +960,21 @@ mod tests {
         )
         .unwrap();
 
-        let layer = write_dpkg_layer();
-        let layer_digest = sha256_bytes(&layer);
         let config = serde_json::json!({"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[]}});
         let config_bytes = serde_json::to_vec(&config).unwrap();
         let config_digest = sha256_bytes(&config_bytes);
 
+        let descriptors: Vec<_> = layers
+            .iter()
+            .map(|layer| {
+                serde_json::json!({"mediaType": "application/vnd.oci.image.layer.v1.tar", "digest": format!("sha256:{}", sha256_bytes(layer)), "size": layer.len()})
+            })
+            .collect();
         let manifest = serde_json::json!({
             "schemaVersion": 2,
             "mediaType": "application/vnd.oci.image.manifest.v1+json",
             "config": {"mediaType": "application/vnd.oci.image.config.v1+json", "digest": format!("sha256:{config_digest}"), "size": config_bytes.len()},
-            "layers": [{"mediaType": "application/vnd.oci.image.layer.v1.tar", "digest": format!("sha256:{layer_digest}"), "size": layer.len()}]
+            "layers": descriptors
         });
         let manifest_bytes = serde_json::to_vec(&manifest).unwrap();
         let manifest_digest = sha256_bytes(&manifest_bytes);
@@ -965,8 +984,11 @@ mod tests {
             &config_bytes,
         )
         .unwrap();
-        if include_layer {
-            std::fs::write(layout.join("blobs/sha256").join(&layer_digest), &layer).unwrap();
+        for layer in layers {
+            if include_all {
+                std::fs::write(layout.join("blobs/sha256").join(sha256_bytes(layer)), layer)
+                    .unwrap();
+            }
         }
         std::fs::write(
             layout.join("blobs/sha256").join(&manifest_digest),
@@ -1090,5 +1112,108 @@ mod resolve_tests {
         let plain = dir.path().join("plain.txt");
         std::fs::write(&plain, b"x").unwrap();
         assert!(resolve_source(&plain, None).is_err());
+    }
+}
+
+#[cfg(test)]
+#[cfg(test)]
+mod aggregate_tests {
+    use super::*;
+    use crate::scanner::aggregate::expand_inputs;
+    use crate::scanner::container_image::tests::sha256_bytes;
+
+    fn dpkg_layer(name: &str) -> Vec<u8> {
+        // local minimal dpkg layer with a single package
+        let status = format!("Package: {name}\nStatus: install ok installed\nVersion: 1\n\n");
+        let mut tar_bytes = Vec::new();
+        let mut builder = tar::Builder::new(&mut tar_bytes);
+        let mut header = tar::Header::new_gnu();
+        header.set_size(status.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        builder
+            .append_data(&mut header, "var/lib/dpkg/status", status.as_bytes())
+            .unwrap();
+        builder.finish().unwrap();
+        drop(builder);
+        tar_bytes
+    }
+
+    fn layout_with_layers(root: &Path, layers: &[Vec<u8>]) -> PathBuf {
+        let layout = root.join("layout");
+        std::fs::create_dir_all(layout.join("blobs/sha256")).unwrap();
+        std::fs::write(
+            layout.join("oci-layout"),
+            br#"{"imageLayoutVersion":"1.0.0"}"#,
+        )
+        .unwrap();
+        let config =
+            br#"{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[]}}"#;
+        let config_digest = sha256_bytes(config);
+        let descriptors: Vec<_> = layers.iter().map(|l| {
+            serde_json::json!({"mediaType": "application/vnd.oci.image.layer.v1.tar", "digest": format!("sha256:{}", sha256_bytes(l)), "size": l.len()})
+        }).collect();
+        let manifest = serde_json::json!({
+            "schemaVersion": 2,
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "config": {"mediaType": "application/vnd.oci.image.config.v1+json", "digest": format!("sha256:{config_digest}"), "size": config.len()},
+            "layers": descriptors
+        });
+        let manifest_bytes = serde_json::to_vec(&manifest).unwrap();
+        let manifest_digest = sha256_bytes(&manifest_bytes);
+        std::fs::write(layout.join("blobs/sha256").join(&config_digest), config).unwrap();
+        for (l, d) in layers.iter().zip(layers.iter().map(|l| sha256_bytes(l))) {
+            std::fs::write(layout.join("blobs/sha256").join(&d), l).unwrap();
+        }
+        std::fs::write(
+            layout.join("blobs/sha256").join(&manifest_digest),
+            &manifest_bytes,
+        )
+        .unwrap();
+        std::fs::write(layout.join("index.json"), serde_json::to_vec(&serde_json::json!({
+            "schemaVersion": 2,
+            "manifests": [{"mediaType": "application/vnd.oci.image.manifest.v1+json", "digest": format!("sha256:{manifest_digest}"), "size": manifest_bytes.len()}]
+        })).unwrap()).unwrap();
+        layout
+    }
+
+    #[test]
+    fn expands_mixed_inputs_deduped_and_sorted() {
+        let dir = tempfile::tempdir().unwrap();
+        let tarball = dir.path().join("a.tar");
+        std::fs::write(&tarball, b"x").unwrap();
+        let layout_path = layout_with_layers(dir.path(), &[dpkg_layer("openssl")]);
+        assert_eq!(layout_path, dir.path().join("layout"));
+        std::fs::write(dir.path().join("notes.txt"), b"x").unwrap();
+
+        let sources = expand_inputs(
+            &[dir.path().to_path_buf(), tarball.clone()],
+            &["nginx".to_string(), "nginx".to_string()],
+            &ScanLimits::default(),
+        )
+        .unwrap();
+        let keys: Vec<String> = sources
+            .iter()
+            .map(crate::scanner::aggregate::source_key)
+            .collect();
+        assert_eq!(
+            keys.len(),
+            3,
+            "duplicate nginx and stray notes.txt must not appear: {keys:?}"
+        );
+        assert!(keys.iter().any(|k| k.starts_with("tarball:")));
+        assert!(keys.iter().any(|k| k.starts_with("layout:")));
+        assert!(keys.iter().any(|k| k == "registry:library/nginx:latest"));
+    }
+
+    #[test]
+    fn missing_path_is_an_error() {
+        let err = expand_inputs(
+            &[PathBuf::from("/definitely/not/here")],
+            &[],
+            &ScanLimits::default(),
+        )
+        .unwrap_err();
+        assert!(err.contains("does not exist"), "{err}");
     }
 }
