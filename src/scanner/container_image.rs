@@ -6,6 +6,7 @@
 //! CycloneDX SBOMs.
 
 use crate::scanner::{CryptoFinding, QuantumRisk, ScanLimits};
+use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -13,7 +14,7 @@ use tar::Archive;
 use tempfile::TempDir;
 
 /// Result of scanning a container image tarball.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContainerScanResult {
     /// Identified base image, if detectable from manifest history.
     pub base_image: Option<BaseImageInfo>,
@@ -23,10 +24,12 @@ pub struct ContainerScanResult {
     pub findings: Vec<CryptoFinding>,
     /// Per-layer CycloneDX SBOMs (one per layer).
     pub sboms: Vec<CycloneDxBom>,
+    /// Total bytes of layer blobs inventoried, for budget accounting.
+    pub bytes_scanned: u64,
 }
 
 /// Information about the detected base image.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BaseImageInfo {
     /// Image name (e.g., "ubuntu").
     pub name: String,
@@ -37,7 +40,7 @@ pub struct BaseImageInfo {
 }
 
 /// Package inventory for a single layer.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayerPackages {
     /// Layer digest (sha256:...).
     pub layer_digest: String,
@@ -50,7 +53,7 @@ pub struct LayerPackages {
 }
 
 /// A single package found in a layer.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PackageInfo {
     /// Package name (e.g., "openssl").
     pub name: String,
@@ -61,7 +64,7 @@ pub struct PackageInfo {
 }
 
 /// Package manager type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PackageType {
     Dpkg,
     Rpm,
@@ -70,7 +73,7 @@ pub enum PackageType {
 }
 
 /// Minimal CycloneDX SBOM for a layer.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CycloneDxBom {
     /// Layer digest this SBOM describes.
     pub layer_digest: String,
@@ -220,6 +223,7 @@ fn scan_materialized(
 
     // Inventory packages for each layer
     let mut layers = Vec::new();
+    let mut bytes_scanned = 0u64;
     for (idx, layer_path) in layout.layer_paths.iter().enumerate() {
         let layer_digest = compute_layer_digest(layer_path)?;
         let base_image_hint = layout
@@ -230,6 +234,7 @@ fn scan_materialized(
             .and_then(|hist| hist.created_by().as_ref().cloned());
 
         let packages = inventory_layer(layer_path, limits)?;
+        bytes_scanned += std::fs::metadata(layer_path).map(|m| m.len()).unwrap_or(0);
 
         layers.push(LayerPackages {
             layer_digest,
@@ -250,6 +255,7 @@ fn scan_materialized(
         layers,
         findings,
         sboms,
+        bytes_scanned,
     })
 }
 
@@ -1012,6 +1018,42 @@ mod tests {
             crate::scanner::scan_directory_with_limits(&layout, ScanLimits::default()).unwrap();
         assert_eq!(report.files_scanned, 1);
         assert!(report.findings.iter().any(|f| f.primitive == "PKG-openssl"));
+    }
+
+    #[test]
+    fn container_scan_reports_bytes_scanned() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = build_layout(dir.path(), true);
+        let source = resolve_source(&layout, None).unwrap();
+        let result = scan_container_image_source(&source, &ScanLimits::default()).unwrap();
+        assert_eq!(result.bytes_scanned, write_dpkg_layer().len() as u64);
+    }
+
+    #[test]
+    fn container_types_round_trip_json() {
+        let layer = LayerPackages {
+            layer_digest: "sha256:x".into(),
+            layer_index: 0,
+            packages: vec![PackageInfo {
+                name: "openssl".into(),
+                version: "3.0.2".into(),
+                pkg_type: PackageType::Dpkg,
+            }],
+            base_image_hint: Some("FROM ubuntu".into()),
+        };
+        let json = serde_json::to_string(&layer).unwrap();
+        let back: LayerPackages = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.packages[0].name, "openssl");
+        assert_eq!(back.packages[0].pkg_type, PackageType::Dpkg);
+
+        let base = BaseImageInfo {
+            name: "ubuntu".into(),
+            tag: Some("22.04".into()),
+            digest: None,
+        };
+        let back: BaseImageInfo =
+            serde_json::from_str(&serde_json::to_string(&base).unwrap()).unwrap();
+        assert_eq!(back.tag.as_deref(), Some("22.04"));
     }
 }
 #[cfg(test)]
