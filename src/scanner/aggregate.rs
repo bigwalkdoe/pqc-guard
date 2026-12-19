@@ -179,9 +179,11 @@ pub fn scan_aggregate(sources: &[ImageSource], limits: &ScanLimits) -> Aggregate
     let mut spent = 0u64;
     let mut images = Vec::new();
     let mut warnings = Vec::new();
+    let mut partial = false;
 
     for source in sources {
         if Instant::now() >= deadline || spent >= limits.max_total_bytes {
+            partial = true;
             images.push(ImageScan {
                 reference: source_key(source),
                 base_image: None,
@@ -231,16 +233,9 @@ pub fn scan_aggregate(sources: &[ImageSource], limits: &ScanLimits) -> Aggregate
         shared_layers: shared,
         totals: AggregateTotals::default(),
         warnings,
-        partial: false,
+        partial,
     };
     report.totals = compute_totals(&report);
-    if report
-        .warnings
-        .iter()
-        .any(|warning| warning.contains("budget exhausted"))
-    {
-        report.partial = true;
-    }
     report
 }
 

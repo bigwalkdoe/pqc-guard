@@ -1116,65 +1116,15 @@ mod resolve_tests {
 }
 
 #[cfg(test)]
-#[cfg(test)]
 mod aggregate_tests {
     use super::*;
     use crate::scanner::aggregate::expand_inputs;
-    use crate::scanner::container_image::tests::sha256_bytes;
+    use crate::scanner::container_image::tests::{
+        build_layout_with_layers, write_dpkg_layer_with_package,
+    };
 
     fn dpkg_layer(name: &str) -> Vec<u8> {
-        // local minimal dpkg layer with a single package
-        let status = format!("Package: {name}\nStatus: install ok installed\nVersion: 1\n\n");
-        let mut tar_bytes = Vec::new();
-        let mut builder = tar::Builder::new(&mut tar_bytes);
-        let mut header = tar::Header::new_gnu();
-        header.set_size(status.len() as u64);
-        header.set_mode(0o644);
-        header.set_cksum();
-        builder
-            .append_data(&mut header, "var/lib/dpkg/status", status.as_bytes())
-            .unwrap();
-        builder.finish().unwrap();
-        drop(builder);
-        tar_bytes
-    }
-
-    fn layout_with_layers(root: &Path, layers: &[Vec<u8>]) -> PathBuf {
-        let layout = root.join("layout");
-        std::fs::create_dir_all(layout.join("blobs/sha256")).unwrap();
-        std::fs::write(
-            layout.join("oci-layout"),
-            br#"{"imageLayoutVersion":"1.0.0"}"#,
-        )
-        .unwrap();
-        let config =
-            br#"{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[]}}"#;
-        let config_digest = sha256_bytes(config);
-        let descriptors: Vec<_> = layers.iter().map(|l| {
-            serde_json::json!({"mediaType": "application/vnd.oci.image.layer.v1.tar", "digest": format!("sha256:{}", sha256_bytes(l)), "size": l.len()})
-        }).collect();
-        let manifest = serde_json::json!({
-            "schemaVersion": 2,
-            "mediaType": "application/vnd.oci.image.manifest.v1+json",
-            "config": {"mediaType": "application/vnd.oci.image.config.v1+json", "digest": format!("sha256:{config_digest}"), "size": config.len()},
-            "layers": descriptors
-        });
-        let manifest_bytes = serde_json::to_vec(&manifest).unwrap();
-        let manifest_digest = sha256_bytes(&manifest_bytes);
-        std::fs::write(layout.join("blobs/sha256").join(&config_digest), config).unwrap();
-        for (l, d) in layers.iter().zip(layers.iter().map(|l| sha256_bytes(l))) {
-            std::fs::write(layout.join("blobs/sha256").join(&d), l).unwrap();
-        }
-        std::fs::write(
-            layout.join("blobs/sha256").join(&manifest_digest),
-            &manifest_bytes,
-        )
-        .unwrap();
-        std::fs::write(layout.join("index.json"), serde_json::to_vec(&serde_json::json!({
-            "schemaVersion": 2,
-            "manifests": [{"mediaType": "application/vnd.oci.image.manifest.v1+json", "digest": format!("sha256:{manifest_digest}"), "size": manifest_bytes.len()}]
-        })).unwrap()).unwrap();
-        layout
+        write_dpkg_layer_with_package(name)
     }
 
     #[test]
@@ -1182,7 +1132,7 @@ mod aggregate_tests {
         let dir = tempfile::tempdir().unwrap();
         let tarball = dir.path().join("a.tar");
         std::fs::write(&tarball, b"x").unwrap();
-        let layout_path = layout_with_layers(dir.path(), &[dpkg_layer("openssl")]);
+        let layout_path = build_layout_with_layers(dir.path(), &[dpkg_layer("openssl")], true);
         assert_eq!(layout_path, dir.path().join("layout"));
         std::fs::write(dir.path().join("notes.txt"), b"x").unwrap();
 
@@ -1215,5 +1165,53 @@ mod aggregate_tests {
         )
         .unwrap_err();
         assert!(err.contains("does not exist"), "{err}");
+    }
+
+    #[test]
+    fn failing_image_does_not_abort_the_rest() {
+        let dir = tempfile::tempdir().unwrap();
+        let bad =
+            build_layout_with_layers(&dir.path().join("bad"), &[dpkg_layer("openssl")], false);
+        let good =
+            build_layout_with_layers(&dir.path().join("good"), &[dpkg_layer("openssl")], true);
+        let sources = vec![ImageSource::Layout(bad), ImageSource::Layout(good)];
+        let report = crate::scanner::aggregate::scan_aggregate(&sources, &ScanLimits::default());
+        assert_eq!(report.totals.images_requested, 2);
+        assert_eq!(report.totals.images_scanned, 1);
+        assert_eq!(report.totals.images_failed, 1);
+        assert!(
+            report.images[0]
+                .error
+                .as_deref()
+                .unwrap_or("")
+                .contains("missing layer blob")
+        );
+        assert!(!report.partial);
+    }
+
+    #[test]
+    fn aggregate_budget_stops_later_images() {
+        let dir = tempfile::tempdir().unwrap();
+        let first =
+            build_layout_with_layers(&dir.path().join("first"), &[dpkg_layer("openssl")], true);
+        let second =
+            build_layout_with_layers(&dir.path().join("second"), &[dpkg_layer("openssl")], true);
+        let limits = ScanLimits {
+            max_total_bytes: dpkg_layer("openssl").len() as u64,
+            ..ScanLimits::default()
+        };
+        let report = crate::scanner::aggregate::scan_aggregate(
+            &[ImageSource::Layout(first), ImageSource::Layout(second)],
+            &limits,
+        );
+        assert_eq!(report.totals.images_scanned, 1);
+        assert!(report.partial);
+        assert!(
+            report.images[1]
+                .error
+                .as_deref()
+                .unwrap_or("")
+                .contains("budget")
+        );
     }
 }
