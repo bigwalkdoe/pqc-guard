@@ -35,7 +35,7 @@ Last reviewed: 2026-12-18, scanner `0.7.0` (v0.7.0 release run 50140105220 succe
 | Baseline diff and `ci --baseline` gate | Implemented | `src/baseline.rs`; `tests/baseline.rs`; partial-coverage rejection in `tests/cli.rs` |
 | GitHub Action | Implemented | `action.yml`; pinned by full commit SHA in README |
 | GitLab CI integration | Implemented | `.gitlab/ci/components/pqc-guard/component.yml` (GitLab CI component) and `.gitlab-ci.yml.template` (standalone); downloads release binary or builds from source, runs scan, emits SARIF, uploads to GitLab SAST report and artifacts; gated by baseline or fail-on threshold |
-| pqc-guard aggregate CLI | Implemented | `src/scanner/aggregate.rs`, `src/main.rs`; `cargo test --offline` (65 tests pass); `cargo clippy --all-targets -- -D warnings`; `./scripts/check-version-consistency.sh` |
+| pqc-guard aggregate CLI | Implemented | `src/scanner/aggregate.rs`, `src/main.rs`; shared image budget/deadline, per-image isolation, shared-layer detection and merged CycloneDX SBOM with provenance; `cargo test --offline` (65 tests pass); `cargo clippy --all-targets -- -D warnings`; `./scripts/check-version-consistency.sh` |
 
 ## MCP
 
@@ -86,7 +86,9 @@ Last reviewed: 2026-12-18, scanner `0.7.0` (v0.7.0 release run 50140105220 succe
 | SOC 2 Type II | Not certified | no report; do not claim |
 | ISO 27001 | Not certified | no certificate; do not claim |
 | FIPS 203/204/205 validated module | Not certified | pqc-guard reports algorithms and links NIST guidance; it is not a validated cryptographic module |
-| FedRAMP / DORA / NIS2 compliance export | Implemented | `src/dashboard/compliance.rs` maps findings to NIST/FedRAMP/DORA/NIS2 controls with compliant/at_risk/not_applicable status; HMAC-SHA256 signed evidence packs served at `/api/compliance/:framework/evidence-pack` and control catalogue at `/api/compliance/frameworks`; covered by `tests/compliance.rs` (10 tests) |
+| FedRAMP / DORA / NIS2 compliance export | Implemented | `src/dashboard/compliance.rs` maps findings to NIST/FedRAMP/DORA/NIS2 controls with compliant/at_risk/not_applicable status; HMAC-SHA256 signed evidence packs are served at `/api/compliance/:framework/evidence-pack` and fail closed when `EVIDENCE_SIGNING_SECRET` is missing or weak; control catalogue is at `/api/compliance/frameworks`; covered by `tests/compliance.rs` (10 tests) |
+| Global-admin tier changes | Implemented | `src/dashboard/api.rs` `set_tier` requires `require_global_admin`; tenant admins cannot grant themselves paid tiers; payment webhook/signed payment changes remain constrained |
+| SSRF-safe OIDC issuers | Implemented | `src/dashboard/sso.rs` validates configured issuers and rejects loopback, private, link-local, metadata and otherwise unsafe destinations at login and callback |
 | MSA, DPA, SLA, named security contact | Planned | templates not shipped; do not present as included |
 | Team/Enterprise pricing and trials | Planned | dashboard billing exists, but no published trial or contract terms |
 | Testimonial / customer outcome | Not claimed | no attributable customer quote; removed from landing copy |

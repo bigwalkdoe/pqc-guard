@@ -138,7 +138,7 @@
       <div class="card"><h3>Automated PR Remediation (Enterprise)</h3><p>Scans a repo, generates conservative PQC migration edits, and opens a real pull request from a <code>pqc-bot/*</code> branch via the GitHub API. Gated to the Enterprise tier; viewers cannot trigger it.</p></div>
       <div class="card"><h3>Signed Compliance Evidence Packs</h3><p>NIST/FedRAMP/DORA/NIS2 control assessments with HMAC-SHA256-signed evidence packs served from the dashboard, with a control catalogue API.</p></div>
       <div class="card"><h3>Hardened SAML SSO</h3><p>ACS peeks the state-bound org, verifies the XML signature and audience/expiry/subject, then burns the one-time nonce; sessions are viewer-scoped and org-bound.</p></div>
-      <div class="card"><h3>Security Hardening</h3><p>Fail-closed evidence signing (requires a strong <code>EVIDENCE_SIGNING_SECRET</code>), org-derived container diffs, Enterprise-gated tier changes, and SSRF-validated OIDC issuers at login and callback.</p></div>
+      <div class="card"><h3>Security Hardening</h3><p>Evidence HTTP endpoints fail closed unless a strong <code>EVIDENCE_SIGNING_SECRET</code> is configured; tier changes require a global operator; OIDC issuers reject unsafe destinations at login and callback.</p></div>
       <div class="card"><h3>OIDC + SAML SSO</h3><p>OIDC login/callback with one-time state nonces (GA). SAML config, metadata, signature verification and ACS are implemented.</p></div>
       <div class="card"><h3>Self-Hosted Dashboard</h3><p>Token-scoped tenant isolation, drift tracking, trend data, and optional webhook alerts. Authentication is required by default.</p></div>
     </div>
@@ -231,7 +231,7 @@
       <thead><tr><th>Tier</th><th>Community (Free Forever)</th><th>Team ($49 / active dev / mo)</th><th>Enterprise (Custom Annual)</th></tr></thead>
       <tbody>
         <tr><td><strong>Best For</strong></td><td>Individual devs &amp; open-source repos</td><td>Growing orgs (10–100 devs)</td><td>Regulated FinTech, HealthTech &amp; Defense</td></tr>
-        <tr><td><strong>Core Capabilities</strong></td><td>Unlimited local CLI AST scans<br>Local MCP server &amp; NIST migration guidance<br>Single-repo CycloneDX CBOM &amp; SARIF<br>CI baseline diff gate in the CLI (<code>pqc-guard ci --baseline</code>)</td><td>Everything in Community<br>Managed multi-repo dashboard &amp; drift tracking<br>PR automation and team workflow controls</td><td>Everything in Team<br>Air-gapped / VPC self-hosted packaging<br>OIDC SSO + tenant roles (SAML limited)<br>Deployment support (scoped per contract)</td></tr>
+        <tr><td><strong>Core Capabilities</strong></td><td>Unlimited local CLI AST scans<br>Local MCP server &amp; NIST migration guidance<br>CycloneDX CBOM &amp; SARIF exports<br>Multi-image aggregation CLI<br>CI baseline diff gate in the CLI (<code>pqc-guard ci --baseline</code>)</td><td>Everything in Community<br>Managed multi-repo dashboard &amp; drift tracking<br>PR automation and team workflow controls</td><td>Everything in Team<br>Air-gapped / VPC self-hosted packaging<br>OIDC SSO + tenant roles (SAML limited)<br>Deployment support (scoped per contract)</td></tr>
         <tr><td><strong>CTA</strong></td><td><a class="cta secondary" href="https://github.com/bigwalkdoe/pqc-guard#install">Get Started Free</a></td><td><a class="cta secondary" href="https://pqc-guard.fly.dev">View Dashboard</a></td><td><a class="cta primary" href="mailto:arcvanti@gmail.com?subject=Enterprise%20inquiry">Contact Security Sales</a></td></tr>
       </tbody>
     </table>
@@ -258,9 +258,9 @@
     <h2>Public Roadmap (v0.7 – v1.0)</h2>
     <p style="text-align:center;max-width:760px;margin:0 auto 2rem;">Shipped capabilities above. These items are in progress or planned—listed here so the rest of the page stays focused on what works today.</p>
     <div class="grid">
-      <div class="card"><h3>Compliance Evidence Packs</h3><p>NIST/FedRAMP/DORA/NIS2 export packages, remediation timelines, and signed audit trails.</p></div>
-      <div class="card"><h3>Automated PR Remediation</h3><p>Available in the dashboard (Enterprise tier): scans a repo, applies conservative PQC migration edits, and opens a pull request from a <code>pqc-bot/*</code> branch via the GitHub API. Multi-repo orchestration and baseline-aware diffing across many repos remain on the roadmap.</p></div>
-      <div class="card"><h3>Deeper Scanning</h3><p>Runtime and container scanning, expanded binary/dependency analysis, org-wide CBOM aggregation.</p></div>
+      <div class="card"><h3>Compliance Evidence Packs</h3><p>Shipped: NIST/FedRAMP/DORA/NIS2 control assessments and HMAC-SHA256-signed evidence packs, subject to a strong <code>EVIDENCE_SIGNING_SECRET</code>.</p></div>
+      <div class="card"><h3>Automated PR Remediation</h3><p>Available in the dashboard (Enterprise tier): scans a repo, applies conservative PQC migration edits, and opens a pull request from a <code>pqc-bot/*</code> branch via the GitHub API.</p></div>
+      <div class="card"><h3>Multi-Image Aggregation</h3><p>Shipped: aggregate container-image scans under a shared budget, detect shared layers, and export a merged CycloneDX SBOM with image/layer provenance.</p></div>
       <div class="card"><h3>Enterprise Packaging (Planned)</h3><p>MSA/DPA/SLA templates, SIG/CAIQ responses, and formal support terms are planned; contact us for current scope.</p></div>
     </div>
     <p style="text-align:center;margin-top:1rem;color:var(--muted);font-size:.85rem;">pqc-guard is not SOC 2 or ISO 27001 certified. Roadmap items are not contractually committed until scoped in writing.</p>
