@@ -143,14 +143,17 @@ fn dependency_graph_findings_appear_as_library_components() {
     let lib = comps.iter().find(|c| c["type"] == "library").unwrap();
     assert_eq!(lib["bom-ref"], "dg-1");
     assert_eq!(lib["name"], "libcrypto.so.3(RSA)");
-    assert_eq!(lib["data"]["name"], "libcrypto.so.3");
-    assert_eq!(lib["data"]["properties"]["primitive"], "RSA");
-    assert_eq!(lib["data"]["properties"]["link"], "dynamic");
-    assert_eq!(lib["data"]["properties"]["risk"], "critical");
-    let rels = lib["relationships"].as_array().unwrap();
-    assert_eq!(rels.len(), 1);
-    assert_eq!(rels[0]["rel"], "depends-on");
-    assert_eq!(rels[0]["ref"], "libcrypto.so.3");
+    let props: Vec<(String, String)> = lib["properties"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| (p["name"].as_str().unwrap().to_string(), p["value"].as_str().unwrap().to_string()))
+        .collect();
+    assert!(props.contains(&("linked_lib".into(), "libcrypto.so.3".into())));
+    assert!(props.contains(&("primitive".into(), "RSA".into())));
+    assert!(props.contains(&("kind".into(), "Asymmetric".into())));
+    assert!(props.contains(&("link".into(), "dynamic".into())));
+    assert!(props.contains(&("risk".into(), "critical".into())));
 }
 
 #[test]

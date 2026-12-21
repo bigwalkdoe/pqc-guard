@@ -190,7 +190,8 @@ fn scan_minimal_image_emits_openssl_finding() {
     let tmp = NamedTempFile::new().unwrap();
     fs::write(tmp.path(), tar_data).unwrap();
     let limits = ScanLimits::default();
-    let result = scan_container_image(tmp.path(), &limits).unwrap();
+    let deadline = std::time::Instant::now() + limits.max_runtime;
+    let result = scan_container_image(tmp.path(), &limits, deadline).unwrap();
     assert!(
         result
             .findings
@@ -241,7 +242,8 @@ fn findings_emitted_for_classical_crypto_packages() {
     let tmp = NamedTempFile::new().unwrap();
     fs::write(tmp.path(), tar_data).unwrap();
     let limits = ScanLimits::default();
-    let result = scan_container_image(tmp.path(), &limits).unwrap();
+    let deadline = std::time::Instant::now() + limits.max_runtime;
+    let result = scan_container_image(tmp.path(), &limits, deadline).unwrap();
     assert!(
         result
             .findings

@@ -138,10 +138,12 @@ pub fn scan_directory(root: &Path) -> Result<ScanReport, ScanError> {
 /// Pull a container image by reference and scan it into a report.
 pub fn scan_image_reference(reference: &str) -> Result<ScanReport, ScanError> {
     let limits = ScanLimits::from_env();
+    let deadline = std::time::Instant::now() + limits.max_runtime;
     let source = crate::scanner::container_image::resolve_source(Path::new("."), Some(reference))
         .map_err(ScanError::Io)?;
-    let result = crate::scanner::container_image::scan_container_image_source(&source, &limits)
-        .map_err(ScanError::Io)?;
+    let result =
+        crate::scanner::container_image::scan_container_image_source(&source, &limits, deadline)
+            .map_err(ScanError::Io)?;
     let findings = result.findings;
     let counts = counts_for(&findings);
     Ok(ScanReport {
@@ -189,10 +191,17 @@ pub fn scan_single_file(path: &Path) -> Result<ScanReport, ScanError> {
             warnings.push("scan stopped: runtime budget reached".to_string());
             partial = true;
         } else {
-            match scan_container_image(&safe_path, &limits) {
+            match scan_container_image(&safe_path, &limits, deadline) {
                 Ok(container_result) => {
                     findings.extend(container_result.findings);
                     files_scanned += 1;
+                    if container_result.budget_exceeded {
+                        partial = true;
+                        warnings.push(format!(
+                            "{}: container scan hit resource budget; findings are partial",
+                            rel
+                        ));
+                    }
                     for layer in &container_result.layers {
                         if layer.packages.is_empty() {
                             warnings.push(format!(
@@ -269,15 +278,33 @@ pub fn scan_directory_with_limits(
 
     // An OCI image layout directory is a single container image, not a tree of files.
     if root.join("oci-layout").is_file() {
+        let deadline = Instant::now() + limits.max_runtime;
+        let mut warnings = Vec::new();
+        let mut partial = false;
+        if Instant::now() >= deadline {
+            warnings.push(format!(
+                "{}: scan stopped: runtime budget reached",
+                root.display()
+            ));
+            partial = true;
+        }
         let source = crate::scanner::container_image::ImageSource::Layout(root.to_path_buf());
         let mut findings = Vec::new();
-        let mut warnings = Vec::new();
         let mut files_scanned = 0usize;
         let mut files_skipped = 0usize;
-        match crate::scanner::container_image::scan_container_image_source(&source, &limits) {
+        match crate::scanner::container_image::scan_container_image_source(
+            &source, &limits, deadline,
+        ) {
             Ok(result) => {
                 findings.extend(result.findings);
                 files_scanned += 1;
+                if result.budget_exceeded {
+                    partial = true;
+                    warnings.push(format!(
+                        "{}: container scan hit resource budget; findings are partial",
+                        root.display()
+                    ));
+                }
             }
             Err(reason) => {
                 warnings.push(format!("{}: skipped ({reason})", root.display()));
@@ -293,7 +320,7 @@ pub fn scan_directory_with_limits(
             dependency_graph: Vec::new(),
             warnings,
             counts,
-            partial: false,
+            partial,
             suppressed: Vec::new(),
         });
     }
@@ -518,7 +545,7 @@ pub fn scan_directory_with_limits(
                 continue;
             }
         };
-        match scan_container_image(&safe_path, &limits) {
+        match scan_container_image(&safe_path, &limits, deadline) {
             Ok(container_result) => {
                 findings.extend(container_result.findings);
                 files_scanned += 1;
@@ -583,10 +610,17 @@ pub fn scan_directory_with_limits(
 }
 
 /// Keep only Critical findings, recomputing counts.
+/// Filter graph findings in critical-only reports
 pub fn filter_critical(report: &ScanReport) -> ScanReport {
     let mut filtered = report.clone();
     filtered
         .findings
+        .retain(|finding| finding.risk == QuantumRisk::Critical);
+    // Apply the same risk filter to the dependency graph so `--min-severity
+    // critical` / MCP `severity=critical` do not leak Moderate graph findings
+    // into JSON and CBOM output.
+    filtered
+        .dependency_graph
         .retain(|finding| finding.risk == QuantumRisk::Critical);
     filtered.counts = counts_for(&filtered.findings);
     filtered

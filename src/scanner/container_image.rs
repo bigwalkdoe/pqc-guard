@@ -7,9 +7,10 @@
 
 use crate::scanner::{CryptoFinding, QuantumRisk, ScanLimits};
 use serde::{Deserialize, Serialize};
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Instant;
 use tar::Archive;
 use tempfile::TempDir;
 
@@ -26,6 +27,8 @@ pub struct ContainerScanResult {
     pub sboms: Vec<CycloneDxBom>,
     /// Total bytes of layer blobs inventoried, for budget accounting.
     pub bytes_scanned: u64,
+    /// Set when the scan stopped early because max_runtime/max_total_bytes was hit.
+    pub budget_exceeded: bool,
 }
 
 /// Information about the detected base image.
@@ -175,21 +178,18 @@ pub fn resolve_source(path: &Path, image: Option<&str>) -> Result<ImageSource, S
 pub fn scan_container_image(
     path: &Path,
     limits: &ScanLimits,
+    deadline: std::time::Instant,
 ) -> Result<ContainerScanResult, String> {
-    scan_container_image_source(&ImageSource::Tarball(path.to_path_buf()), limits)
+    scan_container_image_source(&ImageSource::Tarball(path.to_path_buf()), limits, deadline)
 }
 
 /// Scan a container image from any supported input form.
 pub fn scan_container_image_source(
     source: &ImageSource,
     limits: &ScanLimits,
+    deadline: std::time::Instant,
 ) -> Result<ContainerScanResult, String> {
-    scan_source_with_endpoint(
-        source,
-        limits,
-        None,
-        std::time::Instant::now() + limits.max_runtime,
-    )
+    scan_source_with_endpoint(source, limits, None, deadline)
 }
 
 /// Same as [`scan_container_image_source`] with an explicit registry endpoint (test seam)
@@ -201,7 +201,7 @@ pub(crate) fn scan_source_with_endpoint(
     deadline: std::time::Instant,
 ) -> Result<ContainerScanResult, String> {
     let materialized = match source {
-        ImageSource::Tarball(path) => parse_oci_tarball(path)?,
+        ImageSource::Tarball(path) => parse_oci_tarball_limited(path, limits.max_total_bytes)?,
         ImageSource::Layout(dir) => parse_oci_layout(dir)?,
         ImageSource::Registry(reference) => match endpoint {
             Some(endpoint) => {
@@ -210,12 +210,13 @@ pub(crate) fn scan_source_with_endpoint(
             None => crate::scanner::registry::pull_image(reference, limits, deadline)?,
         },
     };
-    scan_materialized(materialized, limits)
+    scan_materialized(materialized, limits, deadline)
 }
 
 fn scan_materialized(
     materialized: MaterializedImage,
     limits: &ScanLimits,
+    deadline: std::time::Instant,
 ) -> Result<ContainerScanResult, String> {
     let layout = &materialized.layout;
 
@@ -225,7 +226,18 @@ fn scan_materialized(
     // Inventory packages for each layer
     let mut layers = Vec::new();
     let mut bytes_scanned = 0u64;
+    let mut budget_exceeded = false;
     for (idx, layer_path) in layout.layer_paths.iter().enumerate() {
+        if Instant::now() >= deadline {
+            budget_exceeded = true;
+            break;
+        }
+        let layer_size = std::fs::metadata(layer_path).map(|m| m.len()).unwrap_or(0);
+        if bytes_scanned.saturating_add(layer_size) > limits.max_total_bytes {
+            // The aggregate image budget is exceeded before this layer is read.
+            budget_exceeded = true;
+            break;
+        }
         let layer_digest = compute_layer_digest(layer_path)?;
         let base_image_hint = layout
             .config
@@ -235,7 +247,7 @@ fn scan_materialized(
             .and_then(|hist| hist.created_by().as_ref().cloned());
 
         let packages = inventory_layer(layer_path, limits)?;
-        bytes_scanned += std::fs::metadata(layer_path).map(|m| m.len()).unwrap_or(0);
+        bytes_scanned += layer_size;
 
         layers.push(LayerPackages {
             layer_digest,
@@ -257,12 +269,43 @@ fn scan_materialized(
         findings,
         sboms,
         bytes_scanned,
+        budget_exceeded,
     })
 }
 
-/// Open a tar archive, transparently decompressing gzip.
-/// zstd is rejected with a clear message instead of a confusing tar parse error.
-fn open_tar_reader(path: &Path) -> Result<Archive<Box<dyn std::io::Read>>, String> {
+/// A reader that errors once more than `limit` bytes have been read, so a gzip
+/// bomb cannot expand into an unbounded temporary tree.
+struct LimitedReader<R> {
+    inner: R,
+    remaining: u64,
+}
+
+impl<R: Read> LimitedReader<R> {
+    fn new(inner: R, remaining: u64) -> Self {
+        Self { inner, remaining }
+    }
+}
+
+impl<R: Read> Read for LimitedReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.remaining == 0 {
+            return Err(std::io::Error::other(
+                "decompressed size limit exceeded",
+            ));
+        }
+        let n = self.inner.read(buf)?;
+        self.remaining = self.remaining.saturating_sub(n as u64);
+        Ok(n)
+    }
+}
+
+/// Open a tar archive, transparently decompressing gzip and capping the number of
+/// bytes exposed to the tar reader at `limit`. zstd is rejected with a clear message
+/// instead of a confusing tar parse error.
+fn open_tar_reader_limited(
+    path: &Path,
+    limit: u64,
+) -> Result<Archive<Box<dyn std::io::Read>>, String> {
     use std::io::{Read, Seek};
     let mut file = std::fs::File::open(path).map_err(|e| format!("Failed to open tarball: {e}"))?;
     let mut magic = [0u8; 4];
@@ -273,21 +316,30 @@ fn open_tar_reader(path: &Path) -> Result<Archive<Box<dyn std::io::Read>>, Strin
         return Err("unsupported layer compression: zstd".to_string());
     }
     let reader: Box<dyn std::io::Read> = if n >= 2 && magic[..2] == [0x1f, 0x8b] {
-        Box::new(flate2::read::GzDecoder::new(file))
+        Box::new(LimitedReader::new(
+            flate2::read::GzDecoder::new(file),
+            limit,
+        ))
     } else {
-        Box::new(file)
+        Box::new(LimitedReader::new(file, limit))
     };
     Ok(Archive::new(reader))
 }
 
 /// Parse an OCI tarball into manifest, config, and layer paths.
 pub fn parse_oci_tarball(path: &Path) -> Result<MaterializedImage, String> {
+    parse_oci_tarball_limited(path, u64::MAX)
+}
+
+/// Same as [`parse_oci_tarball`] but bounds the extracted size to `limit`, so a
+/// gzip bomb cannot expand into an unbounded temporary tree.
+fn parse_oci_tarball_limited(path: &Path, limit: u64) -> Result<MaterializedImage, String> {
     // Extract tarball to temporary directory
     let temp_dir = TempDir::new().map_err(|e| format!("Failed to create temp dir: {}", e))?;
     let extract_path = temp_dir.path();
 
     // Open and extract the tarball
-    let mut archive = open_tar_reader(path)?;
+    let mut archive = open_tar_reader_limited(path, limit)?;
     archive
         .unpack(extract_path)
         .map_err(|e| format!("Failed to extract tarball: {}", e))?;
@@ -296,43 +348,59 @@ pub fn parse_oci_tarball(path: &Path) -> Result<MaterializedImage, String> {
     let manifest_path = extract_path.join("manifest.json");
     let manifest_content = std::fs::read_to_string(&manifest_path)
         .map_err(|e| format!("Failed to read manifest.json: {}", e))?;
+    let manifest_value: serde_json::Value = serde_json::from_str(&manifest_content)
+        .map_err(|e| format!("Failed to parse manifest.json: {}", e))?;
 
-    let manifest_list: Vec<oci_spec::image::ImageManifest> =
-        serde_json::from_str(&manifest_content)
-            .map_err(|e| format!("Failed to parse manifest.json: {}", e))?;
+    // docker save writes a JSON array of entries with "Config"/"Layers" filenames,
+    // while an OCI archive uses descriptor entries with "config"/"layers" digests.
+    let docker_entry = manifest_value
+        .get(0)
+        .filter(|entry| entry.get("Config").is_some() && entry.get("Layers").is_some());
 
-    let manifest = manifest_list
-        .into_iter()
-        .next()
-        .ok_or("No manifest found in manifest.json")?;
+    let (manifest, config_path, layer_paths) = if let Some(entry) = docker_entry {
+        parse_docker_save_manifest(entry, extract_path)?
+    } else {
+        let manifest_list: Vec<oci_spec::image::ImageManifest> =
+            serde_json::from_value(manifest_value)
+                .map_err(|e| format!("Failed to parse manifest.json: {e}"))?;
 
-    // Read config blob
-    let config_digest = manifest.config().digest().to_string();
-    let config_digest = config_digest
-        .strip_prefix("sha256:")
-        .ok_or("Config digest missing sha256: prefix")?;
-    let config_path = extract_path
-        .join("blobs")
-        .join("sha256")
-        .join(config_digest);
-    let config_content = std::fs::read_to_string(&config_path)
-        .map_err(|e| format!("Failed to read config blob: {}", e))?;
+        let manifest = manifest_list
+            .into_iter()
+            .next()
+            .ok_or("No manifest found in manifest.json")?;
 
-    let config: oci_spec::image::ImageConfiguration = serde_json::from_str(&config_content)
-        .map_err(|e| format!("Failed to parse config blob: {}", e))?;
-
-    // Collect layer tarball paths
-    let mut layer_paths = Vec::new();
-    for layer in manifest.layers() {
-        let digest = layer.digest().to_string();
-        let digest = digest
+        // Read config blob
+        let config_digest = manifest.config().digest().to_string();
+        let config_digest = config_digest
             .strip_prefix("sha256:")
-            .ok_or("Layer digest missing sha256: prefix")?;
-        let layer_path = extract_path.join("blobs").join("sha256").join(digest);
-        if layer_path.exists() {
+            .ok_or("Config digest missing sha256: prefix")?;
+        let config_path = extract_path
+            .join("blobs")
+            .join("sha256")
+            .join(config_digest);
+
+        // Collect layer tarball paths; a manifest that references a missing blob
+        // must not silently drop the layer and report a clean scan.
+        let mut layer_paths = Vec::new();
+        for layer in manifest.layers() {
+            let digest = layer.digest().to_string();
+            let digest = digest
+                .strip_prefix("sha256:")
+                .ok_or("Layer digest missing sha256: prefix")?;
+            let layer_path = extract_path.join("blobs").join("sha256").join(digest);
+            if !layer_path.is_file() {
+                return Err(format!("missing layer blob {digest}"));
+            }
             layer_paths.push(layer_path);
         }
-    }
+        (manifest, config_path, layer_paths)
+    };
+
+    let config_content = std::fs::read_to_string(&config_path)
+        .map_err(|e| format!("Failed to read config blob: {e}"))?;
+
+    let config: oci_spec::image::ImageConfiguration = serde_json::from_str(&config_content)
+        .map_err(|e| format!("Failed to parse config blob: {e}"))?;
 
     // The extraction directory is owned by the returned MaterializedImage, which keeps the
     // layer tarballs alive for the duration of the scan and cleans up on drop.
@@ -345,6 +413,60 @@ pub fn parse_oci_tarball(path: &Path) -> Result<MaterializedImage, String> {
         },
         _dir: Some(temp_dir),
     })
+}
+
+/// Build an OCI manifest description for a docker-save entry so the shared
+/// pipeline can read its config history and layer list the same way.
+fn parse_docker_save_manifest(
+    entry: &serde_json::Value,
+    extract_path: &Path,
+) -> Result<(oci_spec::image::ImageManifest, PathBuf, Vec<PathBuf>), String> {
+    let config_name = entry["Config"]
+        .as_str()
+        .ok_or("docker manifest missing Config filename")?;
+    let config_path = extract_path.join(config_name);
+    let config_bytes =
+        std::fs::read(&config_path).map_err(|e| format!("Failed to read config: {e}"))?;
+    let _config: oci_spec::image::ImageConfiguration = serde_json::from_slice(&config_bytes)
+        .map_err(|e| format!("Failed to parse config blob: {e}"))?;
+
+    let layer_entries = entry
+        .get("Layers")
+        .and_then(|layers| layers.as_array())
+        .ok_or("docker manifest missing Layers array")?;
+    let mut layer_paths = Vec::with_capacity(layer_entries.len());
+    let mut layers = Vec::with_capacity(layer_entries.len());
+    for layer in layer_entries {
+        let name = layer
+            .as_str()
+            .ok_or("docker layer entry is not a path string")?;
+        let path = extract_path.join(name);
+        let meta =
+            std::fs::metadata(&path).map_err(|e| format!("Failed to stat layer {name}: {e}"))?;
+        if !meta.is_file() {
+            return Err(format!("missing layer blob {name}"));
+        }
+        layers.push(serde_json::json!({
+            "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+            "digest": compute_layer_digest(&path)?,
+            "size": meta.len(),
+        }));
+        layer_paths.push(path);
+    }
+
+    let manifest_value = serde_json::json!({
+        "schemaVersion": 2,
+        "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+        "config": {
+            "mediaType": "application/vnd.docker.container.image.v1+json",
+            "digest": compute_layer_digest(&config_path)?,
+            "size": config_bytes.len(),
+        },
+        "layers": layers,
+    });
+    let manifest: oci_spec::image::ImageManifest = serde_json::from_value(manifest_value)
+        .map_err(|e| format!("Failed to parse docker manifest: {e}"))?;
+    Ok((manifest, config_path, layer_paths))
 }
 
 /// An image whose blobs are materialized on disk. Owns the extraction directory (if any)
@@ -386,7 +508,15 @@ pub fn parse_oci_layout(dir: &Path) -> Result<MaterializedImage, String> {
         .map_err(|e| format!("Failed to parse index.json: {e}"))?;
     let descriptor = index
         .manifests()
-        .first()
+        .iter()
+        .find(|descriptor| {
+            descriptor.platform().as_ref().is_some_and(|platform| {
+                let os = format!("{:?}", platform.os()).to_ascii_lowercase();
+                let arch = format!("{:?}", platform.architecture()).to_ascii_lowercase();
+                os == "linux" && arch == "amd64"
+            })
+        })
+        .or_else(|| index.manifests().first())
         .ok_or("no manifests in index.json")?;
     let manifest_bytes = read_layout_blob(dir, descriptor.digest().as_ref())?;
     let manifest: oci_spec::image::ImageManifest = serde_json::from_slice(&manifest_bytes)
@@ -490,7 +620,7 @@ pub fn inventory_layer(layer_path: &Path, limits: &ScanLimits) -> Result<Vec<Pac
     let temp_dir = TempDir::new().map_err(|e| format!("Failed to create temp dir: {}", e))?;
     let extract_path = temp_dir.path();
 
-    let mut archive = open_tar_reader(layer_path)?;
+    let mut archive = open_tar_reader_limited(layer_path, limits.max_total_bytes)?;
     archive
         .unpack(extract_path)
         .map_err(|e| format!("Failed to extract layer: {}", e))?;
@@ -633,25 +763,41 @@ fn parse_apk_database(root: &Path) -> Result<Vec<PackageInfo>, String> {
 
     let mut packages = Vec::new();
 
+    // Read installed packages index. Each stanza starts with `P:` (package) and
+    // `V:` (version); stanzas are separated by blank lines, not dashes in a name.
+    let mut current_name: Option<String> = None;
+    let mut current_version = String::new();
+    let flush =
+        |packages: &mut Vec<PackageInfo>, name: &mut Option<String>, version: &mut String| {
+            if let Some(name) = name.take() {
+                packages.push(PackageInfo {
+                    name,
+                    version: std::mem::take(version),
+                    pkg_type: PackageType::Apk,
+                });
+            }
+        };
+
     // Read installed packages index
     if installed_path.is_file() {
         let content = std::fs::read_to_string(&installed_path)
             .map_err(|e| format!("Failed to read apk installed: {}", e))?;
         for line in content.lines() {
-            // Format: pkgname-version-r0
-            if let Some(last_dash) = line.rfind('-') {
-                let name_ver = &line[..last_dash];
-                if let Some(dash_idx) = name_ver.rfind('-') {
-                    let name = name_ver[..dash_idx].to_string();
-                    let version = name_ver[dash_idx + 1..].to_string();
-                    packages.push(PackageInfo {
-                        name,
-                        version,
-                        pkg_type: PackageType::Apk,
-                    });
+            if line.is_empty() {
+                flush(&mut packages, &mut current_name, &mut current_version);
+                continue;
+            }
+            if let Some(value) = line.strip_prefix("P:") {
+                // A new stanza starts with P:; flush any unterminated one.
+                if current_name.is_some() {
+                    flush(&mut packages, &mut current_name, &mut current_version);
                 }
+                current_name = Some(value.trim().to_string());
+            } else if let Some(value) = line.strip_prefix("V:") {
+                current_version = value.trim().to_string();
             }
         }
+        flush(&mut packages, &mut current_name, &mut current_version);
     }
 
     Ok(packages)
@@ -1027,7 +1173,8 @@ pub(crate) mod tests {
         let layout = build_layout(dir.path(), true);
         let source = resolve_source(&layout, None).unwrap();
         let limits = ScanLimits::default();
-        let result = scan_container_image_source(&source, &limits).unwrap();
+        let deadline = std::time::Instant::now() + limits.max_runtime;
+        let result = scan_container_image_source(&source, &limits, deadline).unwrap();
         assert!(!result.layers.is_empty());
         assert!(
             result.findings.iter().any(|f| f.primitive == "PKG-openssl"),
@@ -1042,7 +1189,8 @@ pub(crate) mod tests {
         let layout = build_layout(dir.path(), false);
         let source = resolve_source(&layout, None).unwrap();
         let limits = ScanLimits::default();
-        let err = scan_container_image_source(&source, &limits).unwrap_err();
+        let deadline = std::time::Instant::now() + limits.max_runtime;
+        let err = scan_container_image_source(&source, &limits, deadline).unwrap_err();
         assert!(err.contains("missing layer blob"), "{err}");
     }
 
@@ -1061,7 +1209,9 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let layout = build_layout(dir.path(), true);
         let source = resolve_source(&layout, None).unwrap();
-        let result = scan_container_image_source(&source, &ScanLimits::default()).unwrap();
+        let limits = ScanLimits::default();
+        let deadline = std::time::Instant::now() + limits.max_runtime;
+        let result = scan_container_image_source(&source, &limits, deadline).unwrap();
         assert_eq!(result.bytes_scanned, write_dpkg_layer().len() as u64);
     }
 

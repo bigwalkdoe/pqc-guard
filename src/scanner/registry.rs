@@ -124,8 +124,14 @@ pub fn pull_image_from(
         .timeout(limits.max_runtime)
         .build()
         .map_err(|e| format!("failed to build HTTP client: {e}"))?;
-    let token = fetch_token(&client, base, reference)?;
-    let manifest_bytes = resolve_manifest(&client, base, reference, &token, limits)?;
+    if Instant::now() >= deadline {
+        return Err("registry pull exceeded runtime budget".to_string());
+    }
+    let token = fetch_token(&client, base, reference, deadline)?;
+    if Instant::now() >= deadline {
+        return Err("registry pull exceeded runtime budget".to_string());
+    }
+    let manifest_bytes = resolve_manifest(&client, base, reference, &token, limits, deadline)?;
     let manifest: oci_spec::image::ImageManifest = serde_json::from_slice(&manifest_bytes)
         .map_err(|e| format!("failed to parse manifest: {e}"))?;
 
@@ -142,6 +148,7 @@ pub fn pull_image_from(
         &token,
         &temp_dir.path().join("config"),
         config_limit,
+        deadline,
     )?;
     total += config_bytes;
     let config: oci_spec::image::ImageConfiguration = serde_json::from_slice(
@@ -166,6 +173,7 @@ pub fn pull_image_from(
             &token,
             &dest,
             blob_limit,
+            deadline,
         )?;
         total += written;
         layer_paths.push(dest);
@@ -186,9 +194,12 @@ fn fetch_token(
     client: &reqwest::blocking::Client,
     base: &str,
     reference: &ImageReference,
+    deadline: Instant,
 ) -> Result<String, String> {
+    let remaining = deadline.saturating_duration_since(Instant::now());
     let response = client
         .get(format!("{base}/v2/"))
+        .timeout(remaining)
         .send()
         .map_err(|e| format!("registry request failed: {e}"))?;
     if response.status().is_success() {
@@ -216,7 +227,9 @@ fn fetch_token(
     ) {
         request = request.basic_auth(user, Some(pass));
     }
+    let remaining = deadline.saturating_duration_since(Instant::now());
     let body: serde_json::Value = request
+        .timeout(remaining)
         .send()
         .map_err(|e| format!("token request failed: {e}"))?
         .json()
@@ -257,7 +270,11 @@ fn resolve_manifest(
     reference: &ImageReference,
     token: &str,
     limits: &ScanLimits,
+    deadline: Instant,
 ) -> Result<Vec<u8>, String> {
+    if Instant::now() >= deadline {
+        return Err("registry pull exceeded runtime budget".to_string());
+    }
     let bytes = fetch_manifest(
         client,
         base,
@@ -265,6 +282,7 @@ fn resolve_manifest(
         &reference.manifest_ref(),
         token,
         limits,
+        deadline,
     )?;
     let value: serde_json::Value = serde_json::from_slice(&bytes)
         .map_err(|e| format!("failed to parse manifest JSON: {e}"))?;
@@ -272,7 +290,18 @@ fn resolve_manifest(
         let index: oci_spec::image::ImageIndex = serde_json::from_value(value)
             .map_err(|e| format!("failed to parse image index: {e}"))?;
         let digest = select_platform_digest(&index).ok_or("no linux/amd64 manifest in index")?;
-        return fetch_manifest(client, base, &reference.repository, &digest, token, limits);
+        if Instant::now() >= deadline {
+            return Err("registry pull exceeded runtime budget".to_string());
+        }
+        return fetch_manifest(
+            client,
+            base,
+            &reference.repository,
+            &digest,
+            token,
+            limits,
+            deadline,
+        );
     }
     Ok(bytes)
 }
@@ -284,9 +313,12 @@ fn fetch_manifest(
     reference: &str,
     token: &str,
     limits: &ScanLimits,
+    deadline: Instant,
 ) -> Result<Vec<u8>, String> {
+    let remaining = deadline.saturating_duration_since(Instant::now());
     let response = client
         .get(format!("{base}/v2/{repository}/manifests/{reference}"))
+        .timeout(remaining)
         .bearer_auth(token)
         .header(reqwest::header::ACCEPT, MANIFEST_ACCEPT)
         .send()
@@ -339,6 +371,7 @@ fn read_body_bounded(
 }
 
 /// Download a blob to `dest`, verifying its sha256 digest and enforcing `max_bytes`.
+#[allow(clippy::too_many_arguments)]
 fn download_blob(
     client: &reqwest::blocking::Client,
     base: &str,
@@ -347,11 +380,20 @@ fn download_blob(
     token: &str,
     dest: &Path,
     max_bytes: u64,
+    deadline: Instant,
 ) -> Result<u64, String> {
     let url = format!("{base}/v2/{repository}/blobs/{digest}");
     let mut last_error = String::new();
     for attempt in 0..3 {
-        let response = client.get(&url).bearer_auth(token).send();
+        if Instant::now() >= deadline {
+            return Err(format!("blob request for {digest} exceeded runtime budget"));
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        let response = client
+            .get(&url)
+            .timeout(remaining)
+            .bearer_auth(token)
+            .send();
         let response = match response {
             Ok(response) => response,
             Err(error) => {

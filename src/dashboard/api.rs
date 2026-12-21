@@ -168,9 +168,6 @@ pub(crate) fn authenticated_org(
 /// Resolve the authenticated tenant's role ("admin" or "viewer"). Global token and
 /// unauthenticated (loopback) deployments are treated as admin.
 pub(crate) fn authenticated_role(state: &AppState, headers: &axum::http::HeaderMap) -> String {
-    if state.tenants.is_empty() {
-        return "admin".to_string();
-    }
     if let Some(provided) = credential_from_headers(headers) {
         if state.token.as_deref() == Some(provided.as_str()) {
             return "admin".to_string();
@@ -181,6 +178,9 @@ pub(crate) fn authenticated_role(state: &AppState, headers: &axum::http::HeaderM
         if let Some((_, role)) = state.storage.validate_tenant_token(&provided) {
             return role;
         }
+    }
+    if state.tenants.is_empty() {
+        return "admin".to_string();
     }
     "viewer".to_string()
 }
@@ -202,12 +202,18 @@ pub(crate) fn require_global_admin(
     state: &AppState,
     headers: &axum::http::HeaderMap,
 ) -> Result<(), StatusCode> {
-    if state.tenants.is_empty() {
-        return require_admin(state, headers);
-    }
     let provided = credential_from_headers(headers).ok_or(StatusCode::UNAUTHORIZED)?;
     if state.token.as_deref() == Some(provided.as_str()) {
         return Ok(());
+    }
+    // Resolve stored token roles before the empty-map fallback: a
+    // database-issued tenant token must not act as global admin even when no
+    // static tenants are configured.
+    if state.tenants.is_empty() && state.storage.validate_tenant_token(&provided).is_some() {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    if state.tenants.is_empty() {
+        return require_admin(state, headers);
     }
     Err(StatusCode::FORBIDDEN)
 }

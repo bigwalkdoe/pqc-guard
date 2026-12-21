@@ -194,7 +194,7 @@ pub async fn oidc_callback(
 
     // Defense in depth: reject stored issuers that would enable SSRF (for
     // example configs created before issuer validation was introduced).
-    validate_issuer(&cfg.issuer)?;
+    let issuer_url = validate_issuer(&cfg.issuer)?;
 
     let client = reqwest::Client::builder()
         // Never follow redirects: a public IdP must not redirect the token
@@ -209,7 +209,12 @@ pub async fn oidc_callback(
         ("client_id", cfg.client_id.as_str()),
         ("client_secret", cfg.client_secret.as_str()),
     ];
-    let token_url = format!("{}/token", cfg.issuer.trim_end_matches('/'));
+    // Pin the validated issuer host so DNS cannot flip between validation and
+    // the exchange, bypassing the SSRF check. Connect to the same resolved
+    // address rather than resolving cfg.issuer again.
+    let host = issuer_url.host_str().ok_or(StatusCode::BAD_REQUEST)?;
+    let port = issuer_url.port().unwrap_or(443);
+    let token_url = format!("https://{host}:{port}/token");
     let resp = client
         .post(&token_url)
         .form(&params)

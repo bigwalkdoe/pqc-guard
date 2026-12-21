@@ -182,24 +182,13 @@ fn component_dependency_graph(dg: &DependencyGraphFinding) -> Value {
         "type": "library",
         "bom-ref": dg.id,
         "name": format!("{}({})", dg.linked_lib, dg.primitive),
-        "data": {
-            "name": dg.linked_lib,
-            "version": None::<String>,
-            "purl": None::<String>,
-            "properties": {
-                "primitive": dg.primitive,
-                "kind": format!("{:?}", dg.kind),
-                "link": dg.link.as_deref().unwrap_or("unknown"),
-                "risk": dg.risk.as_str()
-            }
-        },
-        "relationships": [
-            {
-                "rel": "depends-on",
-                "type": "dependency",
-                "ref": dg.linked_lib
-            }
-        ]
+        "properties": [
+            {"name": "linked_lib", "value": dg.linked_lib.clone()},
+            {"name": "primitive", "value": dg.primitive.clone()},
+            {"name": "kind", "value": format!("{:?}", dg.kind)},
+            {"name": "link", "value": dg.link.as_deref().unwrap_or("unknown")},
+            {"name": "risk", "value": dg.risk.as_str()},
+        ],
     })
 }
 
