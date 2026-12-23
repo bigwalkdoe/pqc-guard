@@ -17,20 +17,20 @@
 
 NIST deprecated RSA, ECDSA, and DH. The migration to ML-KEM and ML-DSA is inevitable. The only question is whether you find the call sites now or during a fire drill. pqc-guard parses Go, Python, Rust, Java, and C++ with tree-sitter, reports the algorithms Shor's algorithm breaks, detects leaked secrets (AWS keys, GitHub tokens, private keys), emits CycloneDX 1.6 CBOM and SARIF 2.1.0, and serves FIPS 203/204 migration recipes to AI agents over MCP.
 
-- **AST-accurate, not regex.** Tree-sitter queries catch real call sites, not comments or strings.
-- **Line-precise findings.** File, line range, exact snippet, and the NIST replacement primitive.
-- **Drop-in CI gate.** `pqc-guard ci --baseline` blocks new RSA/ECC without breaking the build on legacy debt.
-- **IDE MCP server.** `pqc-guard mcp` inside Cursor/Claude Code/Windsurf for inline FIPS playbooks.
-- **Secret scanning.** Gitleaks-style detection of AWS keys, GitHub tokens, private keys, JWTs, and hardcoded passwords.
-- **Free to evaluate.** Proprietary license; commercial use requires a key. No sign-up, no API key, no telemetry.
+• **AST-accurate, not regex.** Tree-sitter queries catch real call sites, not comments or strings.
+• **Line-precise findings.** File, line range, exact snippet, and the NIST replacement primitive.
+• **Drop-in CI gate.** `pqc-guard ci --baseline` blocks new RSA/ECC without breaking the build on legacy debt.
+• **IDE MCP server.** `pqc-guard mcp` inside Cursor/Claude Code/Windsurf for inline FIPS playbooks.
+• **Secret scanning.** Gitleaks-style detection of AWS keys, GitHub tokens, private keys, JWTs, and hardcoded passwords.
+• **Free to evaluate.** Proprietary license; commercial use requires a key. No sign-up, no API key, no telemetry.
 
 ---
 
 ## Quickstart
 
 ### Prerequisites
-- Rust toolchain (stable)
-- For release binaries: Linux `x86_64` or `aarch64`
+• Rust toolchain (stable)
+• For release binaries: Linux `x86_64` or `aarch64`
 
 ### Install
 ```bash
@@ -84,9 +84,9 @@ The recipes are embedded from `playbooks/fips_203_mlkem.md` and `playbooks/fips_
 
 ### MCP Registry Listings
 
-- **Smithery:** configuration file `smithery.yaml` is included; listings are not currently claimed.
-- **Docker:** build locally from `Dockerfile.mcp` (`docker build -f Dockerfile.mcp .`).
-- **Manual:** install binary + add to your MCP client config (see above)
+• **Smithery:** configuration file `smithery.yaml` is included; listings are not currently claimed.
+• **Docker:** build locally from `Dockerfile.mcp` (`docker build -f Dockerfile.mcp .`).
+• **Manual:** install binary + add to your MCP client config (see above)
 
 
 ---
@@ -158,10 +158,10 @@ pqc-guard:
 
 **Option 2: Standalone template**
 Copy `.gitlab-ci.yml.template` from this repo to your project as `.gitlab-ci.yml`, or include the variables and job in your existing pipeline. Configure via CI/CD variables:
-- `PQC_GUARD_VERSION` — release tag (e.g. `v0.7.0`) or `latest`
-- `PQC_GUARD_BASELINE` — path to baseline JSON (optional)
-- `PQC_GUARD_FAIL_ON` — `never`, `critical`, or `any`
-- `PQC_GUARD_MIN_SEVERITY` — `all` or `critical`
+• `PQC_GUARD_VERSION`: release tag (e.g. `v0.7.0`) or `latest`
+• `PQC_GUARD_BASELINE`: path to baseline JSON (optional)
+• `PQC_GUARD_FAIL_ON`: `never`, `critical`, or `any`
+• `PQC_GUARD_MIN_SEVERITY`: `all` or `critical`
 
 The job uploads SARIF to GitLab's SAST report (Security Dashboard) and as a job artifact.
 
@@ -198,10 +198,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Links
 
-- **Landing page:** https://bigwalkdoe.github.io/pqc-guard/
-- **Dashboard:** https://pqc-guard.fly.dev
-- **GitHub:** https://github.com/bigwalkdoe/pqc-guard
-- **Releases:** https://github.com/bigwalkdoe/pqc-guard/releases
+• **Landing page:** https://bigwalkdoe.github.io/pqc-guard/
+• **Dashboard:** https://pqc-guard.fly.dev
+• **GitHub:** https://github.com/bigwalkdoe/pqc-guard
+• **Releases:** https://github.com/bigwalkdoe/pqc-guard/releases
 
 ## License
 
@@ -212,6 +212,6 @@ https://arcvanti-devtools.fly.dev/catalog/
 
 ## Commercial License
 
-Evaluate locally. For supported/production use, get a commercial license at [Arcvanti Devtools](https://arcvanti-devtools.fly.dev/catalog/) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
+Evaluate locally. For supported/production use, get a commercial license at [Arcvanti Devtools](https://arcvanti-devtools.fly.dev/catalog/): or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
 
-# GitLab CI integration - trigger CI
+# GitLab CI integration: trigger CI
